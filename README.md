@@ -81,6 +81,6 @@ There is nothing to do. On startup the server creates `train_radar.db`,
 creates the tables and fills them with demo data (only if the DB is empty).
 To start again from scratch, stop the server and delete `train_radar.db`.
 
-## 9. Run the server
+## 9. Link to the server
 
-
+https://train-radar.onrender.com
