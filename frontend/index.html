@@ -1,967 +1,2481 @@
 <!DOCTYPE html>
+
 <html lang="en" data-bs-theme="dark">
+
 <head>
+
 <meta charset="UTF-8">
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
 <title>Train Radar — Train Tracking (Demo)</title>
+
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+
 <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
+
 <style>
+
 :root{
+
   --bg:#0E1826; --panel:#132238; --panel-2:#182B45; --border:#27405F;
+
   --text:#E9F1FA; --muted:#8CA0BC; --amber:#F2A93B; --amber-2:#C98426;
+
   --green:#4FBE85; --red:#E4572E; --blue:#4C8DF2;
+
   --font-head:'Space Grotesk',sans-serif; --font-body:'IBM Plex Sans',sans-serif; --font-mono:'IBM Plex Mono',monospace;
+
 }
+
 *{box-sizing:border-box}
+
 body{background:var(--bg);color:var(--text);font-family:var(--font-body);min-height:100vh;display:flex;flex-direction:column}
+
 h1,h2,h3,h4,.tr-brand{font-family:var(--font-head)}
+
 .tr-mono{font-family:var(--font-mono)}
+
 a{color:var(--amber);text-decoration:none}
+
 a:hover{color:var(--amber-2)}
+
 .tr-navbar{background:var(--panel);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:1000}
+
 .tr-navbar .wrap{max-width:1180px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:.65rem 1rem}
+
 .tr-brand{font-weight:700;font-size:1.25rem;color:var(--text);display:flex;align-items:center;gap:.5rem}
+
 .tr-brand i{color:var(--amber)}
+
 .tr-nav-links{display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap}
+
 .tr-nav-links a{color:var(--muted);font-weight:500;font-size:.92rem;padding:.25rem 0;border-bottom:2px solid transparent}
+
 .tr-nav-links a.active{color:var(--text);border-color:var(--amber)}
+
 .tr-nav-links a:hover{color:var(--text)}
+
 .tr-btn-ghost{border:1px solid var(--border);color:var(--text);padding:.35rem .85rem;border-radius:4px;font-size:.88rem}
+
 .tr-btn-ghost:hover{border-color:var(--amber);color:var(--amber)}
+
 #navbar-toggle{display:none}
+
 #app{flex:1;max-width:1180px;margin:0 auto;width:100%;padding:1.5rem 1rem 3rem}
+
 .tr-footer{background:var(--panel);border-top:1px solid var(--border);color:var(--muted);padding:1.1rem;text-align:center;font-size:.85rem}
+
 .tr-demo-badge{display:inline-flex;align-items:center;gap:.4rem;background:rgba(242,169,59,.12);border:1px solid var(--amber);color:var(--amber);padding:.25rem .65rem;border-radius:4px;font-size:.78rem;font-weight:500}
+
 .tr-panel{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:1.1rem}
+
 .tr-row{border-bottom:1px solid var(--border);padding:.85rem 0;display:flex;align-items:center;gap:1rem}
+
 .tr-row:last-child{border-bottom:none}
+
 /* Hero */
+
 .tr-hero{display:grid;grid-template-columns:1.1fr .9fr;gap:2.2rem;align-items:center;padding:1.5rem 0 2.5rem}
+
 @media(max-width:860px){.tr-hero{grid-template-columns:1fr}}
+
 .tr-hero h1{font-size:2.5rem;line-height:1.1;font-weight:700;margin-bottom:.75rem}
+
 .tr-hero p.lead{color:var(--muted);font-size:1.05rem;max-width:46ch}
+
 .tr-search-box{display:flex;gap:.5rem;margin:1.3rem 0}
+
 .tr-search-box input{background:var(--panel-2);border:1px solid var(--border);color:var(--text)}
+
 .tr-search-box input:focus{background:var(--panel-2);color:var(--text);border-color:var(--amber);box-shadow:none}
+
 #hero-map{height:260px;border-radius:6px;border:1px solid var(--border)}
+
 .tr-feature-row{display:flex;gap:.9rem;align-items:flex-start;border-bottom:1px solid var(--border);padding:1rem 0}
+
 .tr-feature-row:last-child{border-bottom:none}
+
 .tr-feature-icon{width:38px;height:38px;border-radius:50%;background:rgba(242,169,59,.12);color:var(--amber);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
 .tr-feature-row h5{margin:0 0 .2rem;font-size:1rem}
+
 .tr-feature-row p{margin:0;color:var(--muted);font-size:.88rem}
+
 /* Auth */
+
 .tr-auth-wrap{max-width:420px;margin:1.5rem auto}
+
 .tr-auth-wrap .form-control,.tr-auth-wrap .form-select{background:var(--panel-2);border:1px solid var(--border);color:var(--text)}
+
 .tr-auth-wrap .form-control:focus{background:var(--panel-2);color:var(--text);border-color:var(--amber);box-shadow:none}
+
 .tr-auth-wrap label{color:var(--muted);font-size:.85rem}
+
 .btn-tr{background:var(--amber);border-color:var(--amber);color:#1a1305;font-weight:600}
+
 .btn-tr:hover{background:var(--amber-2);border-color:var(--amber-2);color:#1a1305}
+
 .btn-tr-outline{background:transparent;border:1px solid var(--amber);color:var(--amber);font-weight:500}
+
 .btn-tr-outline:hover{background:rgba(242,169,59,.12)}
+
 /* Stat cards */
+
 .tr-stat{background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--amber);border-radius:4px;padding:.9rem 1rem}
+
 .tr-stat .n{font-family:var(--font-mono);font-size:1.7rem;font-weight:600}
+
 .tr-stat .l{color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
+
 /* Train / station table */
+
 .tr-table-wrap{overflow-x:auto}
+
 table.tr-table{width:100%;border-collapse:collapse;font-size:.92rem}
+
 table.tr-table th{color:var(--muted);text-transform:uppercase;font-size:.72rem;letter-spacing:.04em;text-align:left;padding:.5rem .6rem;border-bottom:1px solid var(--border)}
+
 table.tr-table td{padding:.65rem .6rem;border-bottom:1px solid var(--border);vertical-align:middle}
+
 table.tr-table tr:hover td{background:rgba(255,255,255,.02)}
+
 .tr-badge{font-family:var(--font-mono);font-size:.72rem;padding:.22rem .5rem;border-radius:3px;border:1px solid var(--border)}
+
 .tr-badge.running{color:var(--green);border-color:var(--green)}
+
 .tr-badge.delayed{color:var(--amber);border-color:var(--amber)}
+
 .tr-badge.stopped,.tr-badge.cancelled{color:var(--red);border-color:var(--red)}
+
 .tr-star{cursor:pointer;color:var(--muted);background:none;border:none;font-size:1.1rem}
+
 .tr-star.active{color:var(--amber)}
+
 /* Train details */
+
 #train-map{height:340px;border-radius:6px;border:1px solid var(--border)}
+
 .tr-info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.8rem;margin:1rem 0}
+
 .tr-info-grid .item{background:var(--panel-2);border:1px solid var(--border);border-radius:4px;padding:.6rem .75rem}
+
 .tr-info-grid .item .l{color:var(--muted);font-size:.72rem;text-transform:uppercase}
+
 .tr-info-grid .item .v{font-family:var(--font-mono);font-size:1.1rem}
+
 .tr-timeline{list-style:none;padding:0;margin:1rem 0 0;border-left:2px solid var(--border);margin-left:8px}
+
 .tr-timeline li{position:relative;padding:.5rem 0 .5rem 1.3rem;font-family:var(--font-mono);font-size:.92rem;color:var(--muted)}
+
 .tr-timeline li::before{content:'';position:absolute;left:-7px;top:.75rem;width:12px;height:12px;border-radius:50%;background:var(--panel);border:2px solid var(--border)}
+
 .tr-timeline li.done{color:var(--text)}
+
 .tr-timeline li.done::before{background:var(--muted);border-color:var(--muted)}
+
 .tr-timeline li.current{color:var(--amber);font-weight:600}
+
 .tr-timeline li.current::before{background:var(--amber);border-color:var(--amber);box-shadow:0 0 0 3px rgba(242,169,59,.25)}
+
 .tr-timeline li.next::before{border-color:var(--amber)}
+
 /* Loading / alerts */
+
 .tr-loading{display:flex;align-items:center;gap:.6rem;color:var(--muted);padding:1.2rem 0}
+
 .tr-empty{color:var(--muted);text-align:center;padding:2rem 1rem;border:1px dashed var(--border);border-radius:6px}
+
 #stations-map{height:380px;border-radius:6px;border:1px solid var(--border)}
+
 .tr-station-row{cursor:pointer}
+
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--text)}
+
 .tr-divider-label{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;margin:1.6rem 0 .6rem;display:block}
+
 @media(max-width:700px){
+
   .tr-nav-links{display:none;flex-direction:column;align-items:flex-start;width:100%;background:var(--panel);position:absolute;top:100%;left:0;padding:1rem;border-bottom:1px solid var(--border)}
+
   .tr-nav-links.open{display:flex}
+
   #navbar-toggle{display:inline-flex}
+
   .tr-navbar{position:relative}
+
 }
+
+#train-map.tr-map-placeholder{height:auto;min-height:120px}.tr-map-placeholder{min-height:120px;display:flex;align-items:center;justify-content:center;text-align:center;padding:1.25rem;background:var(--panel-2);color:var(--muted);border-radius:6px;border:1px solid var(--border)}
+.journey-planner{padding:1.25rem}
+.journey-form{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:.75rem;align-items:end;margin-top:1rem}
+.journey-results-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:1rem}
+.journey-map{height:520px;min-height:360px}
+.journey-results{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:1rem;max-height:520px;overflow:auto}
+.journey-candidate-list{display:grid;gap:.5rem}
+.journey-candidate{display:flex;flex-direction:column;gap:.2rem;text-align:left;width:100%;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:.75rem}
+.journey-candidate span{font-size:.85rem;color:var(--muted)}
+.journey-candidate.selected{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
+.journey-selected-route{margin-top:1rem;padding-top:.8rem;border-top:1px solid var(--border)}
+.journey-stop-list{list-style:none;padding:0;margin:0;max-height:245px;overflow:auto}
+.journey-stop{display:flex;align-items:center;gap:.6rem;padding:.35rem .1rem;color:var(--text)}
+.journey-stop-dot{width:9px;height:9px;border-radius:50%;border:2px solid var(--muted);flex:0 0 auto}
+.journey-stop-end{background:var(--amber);border-color:var(--amber)}
+@media(max-width:800px){.journey-results-layout{grid-template-columns:1fr}.journey-map{height:380px}.journey-results{max-height:none}}
+@media(max-width:560px){.journey-form{grid-template-columns:1fr 1fr}.journey-swap{grid-column:1 / 2}.journey-form #journeySearch{grid-column:2 / 3;width:100%}.journey-planner{padding:.9rem}}
 </style>
+
 </head>
+
 <body>
+
 <nav class="tr-navbar">
+
   <div class="wrap">
+
     <a href="#/" class="tr-brand"><i class="fa-solid fa-satellite-dish"></i> Train Radar</a>
+
     <button id="navbar-toggle" class="btn tr-btn-ghost" aria-label="Toggle navigation" aria-expanded="false"><i class="fa-solid fa-bars"></i></button>
+
     <div class="tr-nav-links" id="navLinks"></div>
+
   </div>
+
 </nav>
+
 <main id="app"></main>
+
 <footer class="tr-footer">
-  <span class="tr-demo-badge"><i class="fa-solid fa-triangle-exclamation"></i> Demo data — not official real-time railway information</span>
+
+  <span class="tr-demo-badge"><i class="fa-solid fa-circle-info"></i> Demo Mumbai-local directory | live provider tracking by number</span>
+
   <div style="margin-top:.5rem">Train Radar — college project · Mumbai local demo dataset</div>
+
 </footer>
 
+
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <script>
-/* =========================================================================
-   CONFIG — the ONLY place the backend URL is defined
-   ========================================================================= */
-const CONFIG = { API_BASE_URL: "https://train-radar.onrender.com/api/v1" };
 
 /* =========================================================================
-   API HELPER — centralised fetch wrapper with auth + error handling
+
+   CONFIG — the ONLY place the backend URL is defined
+
    ========================================================================= */
+
+const CONFIG = { API_BASE_URL: "http://127.0.0.1:8000/api/v1" };
+
+
+
+/* =========================================================================
+
+   API HELPER — centralised fetch wrapper with auth + error handling
+
+   ========================================================================= */
+
 function defaultErrorMessage(status){
+
   switch(status){
+
     case 400: return "The request was invalid.";
+
     case 401: return "Your session has expired. Please log in again.";
+
     case 403: return "You do not have permission to do that.";
+
     case 404: return "The requested item was not found.";
+
     case 409: return "That already exists.";
+
     case 422: return "Some fields were invalid. Please check your input.";
+
     case 500: return "The server ran into a problem. Please try again shortly.";
+
     default: return "Something went wrong (status " + status + ").";
+
   }
+
 }
+
+
 
 async function apiRequest(method, path, opts = {}) {
+
   const { body = null, auth = false, params = null } = opts;
+
   let url = CONFIG.API_BASE_URL + path;
+
   if (params) {
+
     const qs = new URLSearchParams(params).toString();
+
     if (qs) url += "?" + qs;
+
   }
+
   const headers = { "Content-Type": "application/json" };
+
   if (auth) {
+
     const token = Auth.getToken();
+
     if (token) headers["Authorization"] = "Bearer " + token;
+
   }
+
   let res;
+
   try {
+
     res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+
   } catch (e) {
+
     throw { networkError: true, message: "Unable to connect to the Train Radar server. Please make sure the backend is running at " + CONFIG.API_BASE_URL + "." };
+
   }
+
   let data = null;
+
   try { data = await res.json(); } catch (e) { /* no body */ }
+
   if (!res.ok) {
+
     if (res.status === 401 && auth) {
+
       Auth.logout();
+
       window.location.hash = "#/login";
+
     }
+
     const detail = data && (data.detail || data.message);
+
     const msg = typeof detail === "string" ? detail : defaultErrorMessage(res.status);
+
     throw { status: res.status, message: msg, data };
+
   }
+
   return data;
+
 }
+
+
 
 const API = {
+
   getTrains: (params) => apiRequest("GET", "/trains", { params }),
+
   getTrain: (id) => apiRequest("GET", "/trains/" + id),
+
   getTrainByNumber: (num) => apiRequest("GET", "/trains/number/" + encodeURIComponent(num)),
+
   searchTrains: (q) => apiRequest("GET", "/trains/search", { params: { q } }),
+
   getStations: () => apiRequest("GET", "/stations"),
+
   getStation: (id) => apiRequest("GET", "/stations/" + id),
+
   getStationByCode: (code) => apiRequest("GET", "/stations/code/" + encodeURIComponent(code)),
+
   getRoute: (trainId) => apiRequest("GET", "/routes/train/" + trainId),
+
   getLiveLocation: (trainId) => apiRequest("GET", "/routes/live/" + trainId),
+
+  getLiveLocationByNumber: (trainNumber) =>
+
+    apiRequest("GET", "/routes/live/number/" + trainNumber),
+
+  getMcpLiveStatus: (trainNumber) =>
+    apiRequest("GET", "/routes/mcp/live/number/" + encodeURIComponent(trainNumber)),
+
+  askRailwayQuestion: (question, contextTrainNumber, history) =>
+    apiRequest("POST", "/qa/ask", { body: {
+      question,
+      context_train_number: contextTrainNumber || null,
+      history: history || []
+    } }),
+
   getNextStation: (trainId) => apiRequest("GET", "/routes/live/" + trainId + "/next-station"),
+
   getETA: (trainId) => apiRequest("GET", "/routes/live/" + trainId + "/eta"),
+
   register: (payload) => apiRequest("POST", "/users/register", { body: payload }),
+
   login: (payload) => apiRequest("POST", "/users/login", { body: payload }),
+
   getCurrentUser: () => apiRequest("GET", "/users/me", { auth: true }),
+
   getFavorites: () => apiRequest("GET", "/favorites", { auth: true }),
+
   addFavorite: (trainId) => apiRequest("POST", "/favorites/" + trainId, { auth: true }),
+
   removeFavorite: (trainId) => apiRequest("DELETE", "/favorites/" + trainId, { auth: true }),
+
   health: () => apiRequest("GET", "/health"),
+
 };
 
+
+
 /* =========================================================================
+
    AUTH — localStorage based session handling
+
    ========================================================================= */
+
 const Auth = {
+
   TOKEN_KEY: "trs_token",
+
   USER_KEY: "trs_user",
+
   getToken() { return localStorage.getItem(this.TOKEN_KEY); },
+
   getStoredUser() {
+
     try { return JSON.parse(localStorage.getItem(this.USER_KEY)) || null; }
+
     catch (e) { return null; }
+
   },
+
   setSession(token, user) {
+
     localStorage.setItem(this.TOKEN_KEY, token);
+
     localStorage.setItem(this.USER_KEY, JSON.stringify(user || {}));
+
   },
+
   isLoggedIn() { return !!this.getToken(); },
+
   logout() {
+
     localStorage.removeItem(this.TOKEN_KEY);
+
     localStorage.removeItem(this.USER_KEY);
+
   },
+
   requireAuth() {
+
     if (!this.isLoggedIn()) { window.location.hash = "#/login"; return false; }
+
     return true;
+
   }
+
 };
 
+
+
 /* =========================================================================
+
    UI HELPERS
+
    ========================================================================= */
+
 const UI = {
+
   escapeHTML(str) {
+
     if (str === null || str === undefined) return "";
+
     const div = document.createElement("div");
+
     div.textContent = String(str);
+
     return div.innerHTML;
+
   },
+
   formatDate(iso) {
+
     if (!iso) return "—";
+
     const d = new Date(iso);
+
     return isNaN(d) ? UI.escapeHTML(iso) : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+
   },
+
   formatTime(iso) {
+
     if (!iso) return "—";
+
     const d = new Date(iso);
+
     return isNaN(d) ? UI.escapeHTML(iso) : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
   },
+
   loading(label) {
+
     return '<div class="tr-loading"><div class="spinner-border spinner-border-sm text-warning" role="status"></div><span>' + UI.escapeHTML(label || "Loading…") + "</span></div>";
+
   },
+
   empty(message) {
+
     return '<div class="tr-empty">' + UI.escapeHTML(message) + "</div>";
+
   },
+
   alertHTML(message, type) {
+
     type = type || "danger";
+
     return '<div class="alert alert-' + type + ' d-flex align-items-center gap-2" role="alert"><i class="fa-solid fa-circle-exclamation"></i><div>' + UI.escapeHTML(message) + "</div></div>";
+
   },
+
   errorMessage(err) {
+
     if (!err) return "An unexpected error occurred.";
+
     if (err.networkError) return err.message;
+
     return err.message || "An unexpected error occurred.";
+
   },
+
   statusBadge(status) {
+
     const s = (status || "unknown").toString();
+
     const cls = s.toLowerCase();
+
     return '<span class="tr-badge ' + cls + '">' + UI.escapeHTML(s) + "</span>";
+
   }
+
 };
 
+
+
 /* =========================================================================
+
    MAP MODULE — Leaflet helpers, avoids duplicate map instances
+
    ========================================================================= */
+
 const MapModule = (() => {
+
   const instances = {};
+
   const trainIcon = L.divIcon({
+
     html: '<div style="background:#F2A93B;color:#1a1305;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #0E1826;box-shadow:0 0 0 3px rgba(242,169,59,.25)"><i class="fa-solid fa-train" style="font-size:14px"></i></div>',
+
     className: "", iconSize: [30, 30], iconAnchor: [15, 15]
+
   });
+
   const stationIcon = L.divIcon({
+
     html: '<div style="background:#132238;color:#8CA0BC;width:14px;height:14px;border-radius:50%;border:2px solid #F2A93B"></div>',
+
     className: "", iconSize: [14, 14], iconAnchor: [7, 7]
+
   });
-  function create(containerId, center, zoom) {
+
+  function create(containerId, center, zoom, basemap) {
+
     destroy(containerId);
+
     const map = L.map(containerId).setView(center || [19.0760, 72.8777], zoom || 11);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+
+    const satellite = basemap === "satellite";
+    const tileLayer = L.tileLayer(satellite
+      ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+      : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+
+      attribution: satellite
+        ? 'Imagery &copy; <a href="https://www.esri.com/">Esri</a> and its data providers'
+        : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+
     }).addTo(map);
-    instances[containerId] = { map, markers: {} };
+
+    instances[containerId] = { map, markers: {}, routeLine: null };
+    if (satellite) {
+      let tileErrors = 0;
+      tileLayer.on("tileerror", () => {
+        tileErrors += 1;
+        if (tileErrors < 3 || !instances[containerId] || instances[containerId].streetFallbackAdded) return;
+        instances[containerId].streetFallbackAdded = true;
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+        map.removeLayer(tileLayer);
+        const note = document.getElementById("liveMapNotice");
+        if (note) note.textContent = "Satellite imagery could not load; showing the street map. " + note.textContent;
+      });
+    }
+
     setTimeout(() => map.invalidateSize(), 150);
+
     return instances[containerId];
+
   }
+
   function destroy(containerId) {
+
     if (instances[containerId]) {
+
       instances[containerId].map.remove();
+
       delete instances[containerId];
+
     }
+
   }
+
   function destroyAll() { Object.keys(instances).forEach(destroy); }
+
   function panTo(containerId, lat, lng, zoom) {
+
     const inst = instances[containerId];
+
     if (inst) inst.map.setView([lat, lng], zoom || inst.map.getZoom());
+
   }
-  function upsertMarker(containerId, key, lat, lng, popupHtml, icon) {
+
+  function drawRoute(containerId, coordinates) {
     const inst = instances[containerId];
-    if (!inst || lat == null || lng == null) return;
-    if (inst.markers[key]) {
-      inst.markers[key].setLatLng([lat, lng]);
-      if (popupHtml) inst.markers[key].setPopupContent(popupHtml);
-    } else {
-      const m = L.marker([lat, lng], { icon: icon || trainIcon }).addTo(inst.map);
-      if (popupHtml) m.bindPopup(popupHtml);
-      inst.markers[key] = m;
-    }
-    return inst.markers[key];
+    if (!inst || !coordinates || coordinates.length < 2) return;
+    if (inst.routeLine) inst.map.removeLayer(inst.routeLine);
+    inst.routeLine = L.polyline(coordinates, { color: "#F2A93B", weight: 5, opacity: 0.95, lineCap: "round", lineJoin: "round" }).addTo(inst.map);
+    inst.map.fitBounds(inst.routeLine.getBounds(), { padding: [28, 28] });
+    return inst.routeLine;
   }
-  return { create, destroy, destroyAll, upsertMarker, panTo, trainIcon, stationIcon };
+
+  function upsertMarker(containerId, key, lat, lng, popupHtml, icon) {
+
+    const inst = instances[containerId];
+
+    if (!inst || lat == null || lng == null) return;
+
+    if (inst.markers[key]) {
+
+      inst.markers[key].setLatLng([lat, lng]);
+
+      if (popupHtml) inst.markers[key].setPopupContent(popupHtml);
+
+    } else {
+
+      const m = L.marker([lat, lng], { icon: icon || trainIcon }).addTo(inst.map);
+
+      if (popupHtml) m.bindPopup(popupHtml);
+
+      inst.markers[key] = m;
+
+    }
+
+    return inst.markers[key];
+
+  }
+
+  return { create, destroy, destroyAll, upsertMarker, panTo, drawRoute, trainIcon, stationIcon };
+
 })();
 
+
+
 /* =========================================================================
+
    NAVBAR
+
    ========================================================================= */
+
 function renderNavbar() {
+
   const loggedIn = Auth.isLoggedIn();
+
   const user = Auth.getStoredUser();
+
   const current = (location.hash || "#/").split("?")[0];
+
   const links = [
+
     { href: "#/", label: "Home", show: true },
+
     { href: "#/dashboard", label: "Dashboard", show: loggedIn },
+
     { href: "#/trains", label: "Trains", show: true },
+    { href: "#/journey-planner", label: "Plan a Journey", show: true },
+
     { href: "#/stations", label: "Stations", show: true },
+
+    { href: "#/ask", label: "Ask Railways", show: true },
+
     { href: "#/favorites", label: "Favorites", show: loggedIn },
+
     { href: "#/profile", label: "Profile", show: loggedIn },
+
   ];
+
   let html = links.filter(l => l.show).map(l =>
+
     '<a href="' + l.href + '" class="' + (current === l.href ? "active" : "") + '">' + UI.escapeHTML(l.label) + "</a>"
+
   ).join("");
+
   if (loggedIn) {
+
     html += '<span class="tr-mono" style="color:var(--muted);font-size:.85rem"><i class="fa-solid fa-user"></i> ' + UI.escapeHTML((user && user.name) || "Account") + '</span>';
+
     html += '<a href="#" id="logoutLink" class="btn tr-btn-ghost btn-sm">Logout</a>';
+
   } else {
+
     html += '<a href="#/login" class="btn tr-btn-ghost btn-sm">Login</a>';
+
     html += '<a href="#/register" class="btn btn-tr btn-sm">Register</a>';
+
   }
+
   document.getElementById("navLinks").innerHTML = html;
+
   const logoutLink = document.getElementById("logoutLink");
+
   if (logoutLink) {
+
     logoutLink.addEventListener("click", (e) => {
+
       e.preventDefault();
+
       Auth.logout();
+
       window.location.hash = "#/";
+
     });
+
   }
+
 }
+
 document.getElementById("navbar-toggle").addEventListener("click", () => {
+
   const nav = document.getElementById("navLinks");
+
   const open = nav.classList.toggle("open");
+
   document.getElementById("navbar-toggle").setAttribute("aria-expanded", open);
+
 });
 
+
+
 /* =========================================================================
+
    PAGE: LANDING
+
    ========================================================================= */
+
 async function renderLanding(app) {
+
   app.innerHTML = `
+
     <section class="tr-hero">
+
       <div>
-        <span class="tr-demo-badge"><i class="fa-solid fa-triangle-exclamation"></i> Demo data — not official real-time railway information</span>
-        <h1 style="margin-top:1rem">Track Mumbai local trains, live on a map.</h1>
-        <p class="lead">Train Radar shows train positions, routes, stations and ETAs from a demo dataset built for this college project.</p>
+
+        <span class="tr-demo-badge"><i class="fa-solid fa-circle-info"></i> Sample local directory | RailRadar live lookup by train number</span>
+
+        <h1 style="margin-top:1rem">Find a train and check its live running status.</h1>
+
+        <p class="lead">Browse the sample Mumbai-area directory or search a train number to load running status from RailRadar through MCP. Location precision depends on the provider.</p>
+
         <form id="heroSearchForm" class="tr-search-box">
+
           <input type="text" class="form-control" id="heroSearchInput" placeholder="Search by train number or name…" aria-label="Search trains">
+
           <button class="btn btn-tr" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+
         </form>
+
         <div class="d-flex gap-2 flex-wrap">
+
           <a href="#/trains" class="btn btn-tr-outline"><i class="fa-solid fa-train"></i> Track Trains</a>
+          <a href="#/journey-planner" class="btn btn-tr-outline"><i class="fa-solid fa-route"></i> Plan a Journey</a>
+
           <a href="#/login" class="btn tr-btn-ghost">Login</a>
+
         </div>
+
       </div>
+
       <div id="hero-map"></div>
+
     </section>
+
     <section>
+
       <span class="tr-divider-label">What you can do</span>
+
       <div class="tr-panel">
-        <div class="tr-feature-row"><div class="tr-feature-icon"><i class="fa-solid fa-location-crosshairs"></i></div><div><h5>Live train tracking</h5><p>See a train's current position on the map, refreshed automatically.</p></div></div>
-        <div class="tr-feature-row"><div class="tr-feature-icon"><i class="fa-solid fa-route"></i></div><div><h5>Route information</h5><p>View the full station-by-station route for any train.</p></div></div>
+
+        <div class="tr-feature-row"><div class="tr-feature-icon"><i class="fa-solid fa-location-crosshairs"></i></div><div><h5>Live train tracking</h5><p>Search a provider-supported train number for its current running status, route progress and station marker when coordinates are available.</p></div></div>
+
+        <div class="tr-feature-row"><div class="tr-feature-icon"><i class="fa-solid fa-route"></i></div><div><h5>Plan a journey</h5><p>Choose two Mumbai-area stations, find a direct train in the project route data, and see its station-by-station path on the map.</p></div></div>
+
         <div class="tr-feature-row"><div class="tr-feature-icon"><i class="fa-solid fa-signs-post"></i></div><div><h5>Station information</h5><p>Browse every station, its code, and its coordinates.</p></div></div>
+
         <div class="tr-feature-row"><div class="tr-feature-icon"><i class="fa-solid fa-star"></i></div><div><h5>Favorites</h5><p>Save the trains you track often for quick access.</p></div></div>
+
         <div class="tr-feature-row"><div class="tr-feature-icon"><i class="fa-solid fa-clock"></i></div><div><h5>ETA</h5><p>Check the estimated time of arrival at the next station.</p></div></div>
+
       </div>
+
     </section>
+
   `;
+
   document.getElementById("heroSearchForm").addEventListener("submit", (e) => {
+
     e.preventDefault();
+
     const q = document.getElementById("heroSearchInput").value.trim();
+
     window.location.hash = "#/trains" + (q ? "?q=" + encodeURIComponent(q) : "");
+
   });
+
   const inst = MapModule.create("hero-map", [19.0760, 72.8777], 11);
+
   L.marker([18.9398, 72.8355], { icon: MapModule.trainIcon }).addTo(inst.map).bindPopup("CSMT — demo preview");
+
   L.marker([19.0176, 72.8562], { icon: MapModule.stationIcon }).addTo(inst.map).bindPopup("Dadar");
+
   L.marker([19.2183, 72.9781], { icon: MapModule.stationIcon }).addTo(inst.map).bindPopup("Thane");
+
 }
 
+
+
 /* =========================================================================
+
    PAGE: LOGIN
+
    ========================================================================= */
+
 function renderLogin(app) {
+
   app.innerHTML = `
+
     <div class="tr-auth-wrap tr-panel">
+
       <h3 class="mb-3"><i class="fa-solid fa-right-to-bracket"></i> Login</h3>
+
       <div id="loginAlert"></div>
+
       <form id="loginForm" novalidate>
+
         <div class="mb-3">
+
           <label for="loginEmail" class="form-label">Email</label>
+
           <input type="email" class="form-control" id="loginEmail" required autocomplete="email">
+
         </div>
+
         <div class="mb-3">
+
           <label for="loginPassword" class="form-label">Password</label>
+
           <input type="password" class="form-control" id="loginPassword" required autocomplete="current-password">
+
         </div>
+
         <button type="submit" class="btn btn-tr w-100" id="loginSubmitBtn">Login</button>
+
       </form>
+
       <p class="text-center mt-3" style="color:var(--muted)">New here? <a href="#/register">Create an account</a></p>
+
     </div>
+
   `;
+
   document.getElementById("loginForm").addEventListener("submit", async (e) => {
+
     e.preventDefault();
+
     const alertBox = document.getElementById("loginAlert");
+
     const btn = document.getElementById("loginSubmitBtn");
+
     alertBox.innerHTML = "";
+
     const email = document.getElementById("loginEmail").value.trim();
+
     const password = document.getElementById("loginPassword").value;
+
     if (!email || !password) { alertBox.innerHTML = UI.alertHTML("Please enter your email and password."); return; }
+
     btn.disabled = true; btn.textContent = "Logging in…";
+
     try {
+
       const res = await API.login({ email, password });
+
       const token = res && (res.access_token || res.token);
+
       if (!token) throw { message: "Login response did not include a token." };
+
       let user = res.user || null;
+
       Auth.setSession(token, user || {});
+
       if (!user) {
+
         try { user = await API.getCurrentUser(); Auth.setSession(token, user); } catch (e2) { /* ignore, keep basic session */ }
+
       }
+
       window.location.hash = "#/dashboard";
+
     } catch (err) {
+
       alertBox.innerHTML = UI.alertHTML(UI.errorMessage(err));
+
     } finally {
+
       btn.disabled = false; btn.textContent = "Login";
+
     }
+
   });
+
 }
 
+
+
 /* =========================================================================
+
    PAGE: REGISTER
+
    ========================================================================= */
+
 function renderRegister(app) {
+
   app.innerHTML = `
+
     <div class="tr-auth-wrap tr-panel">
+
       <h3 class="mb-3"><i class="fa-solid fa-user-plus"></i> Register</h3>
+
       <div id="registerAlert"></div>
+
       <form id="registerForm" novalidate>
+
         <div class="mb-3">
+
           <label for="regName" class="form-label">Name</label>
+
           <input type="text" class="form-control" id="regName" required>
+
         </div>
+
         <div class="mb-3">
+
           <label for="regEmail" class="form-label">Email</label>
+
           <input type="email" class="form-control" id="regEmail" required>
+
         </div>
+
         <div class="mb-3">
+
           <label for="regPassword" class="form-label">Password</label>
+
           <input type="password" class="form-control" id="regPassword" required minlength="6">
+
         </div>
+
         <div class="mb-3">
+
           <label for="regConfirm" class="form-label">Confirm Password</label>
+
           <input type="password" class="form-control" id="regConfirm" required minlength="6">
+
         </div>
+
         <button type="submit" class="btn btn-tr w-100" id="regSubmitBtn">Create account</button>
+
       </form>
+
       <p class="text-center mt-3" style="color:var(--muted)">Already have an account? <a href="#/login">Login</a></p>
+
     </div>
+
   `;
+
   document.getElementById("registerForm").addEventListener("submit", async (e) => {
+
     e.preventDefault();
+
     const alertBox = document.getElementById("registerAlert");
+
     alertBox.innerHTML = "";
+
     const name = document.getElementById("regName").value.trim();
+
     const email = document.getElementById("regEmail").value.trim();
+
     const password = document.getElementById("regPassword").value;
+
     const confirm = document.getElementById("regConfirm").value;
+
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
     if (!name || !email || !password || !confirm) { alertBox.innerHTML = UI.alertHTML("Please fill in every field."); return; }
+
     if (!emailOk) { alertBox.innerHTML = UI.alertHTML("Please enter a valid email address."); return; }
+
     if (password.length < 6) { alertBox.innerHTML = UI.alertHTML("Password must be at least 6 characters."); return; }
+
     if (password !== confirm) { alertBox.innerHTML = UI.alertHTML("Passwords do not match."); return; }
+
     const btn = document.getElementById("regSubmitBtn");
+
     btn.disabled = true; btn.textContent = "Creating account…";
+
     try {
+
       await API.register({ name, email, password });
+
       window.location.hash = "#/login";
+
     } catch (err) {
+
       alertBox.innerHTML = UI.alertHTML(UI.errorMessage(err));
+
     } finally {
+
       btn.disabled = false; btn.textContent = "Create account";
+
     }
+
   });
+
 }
 
+
+
 /* =========================================================================
+
    PAGE: DASHBOARD
+
    ========================================================================= */
+
 async function renderDashboard(app) {
+
   if (!Auth.requireAuth()) return;
+
   const user = Auth.getStoredUser();
+
   app.innerHTML = `
+
     <h2>Welcome${user && user.name ? ", " + UI.escapeHTML(user.name) : ""}</h2>
+
     <div class="row g-3 my-2">
+
       <div class="col-6 col-md-3"><div class="tr-stat"><div class="n" id="statTrains">—</div><div class="l">Trains</div></div></div>
+
       <div class="col-6 col-md-3"><div class="tr-stat"><div class="n" id="statStations">—</div><div class="l">Stations</div></div></div>
+
       <div class="col-6 col-md-3"><div class="tr-stat"><div class="n" id="statFavorites">—</div><div class="l">Favorites</div></div></div>
+
       <div class="col-6 col-md-3"><div class="tr-stat"><div class="n" id="statSystem">—</div><div class="l">System status</div></div></div>
+
     </div>
+
     <form id="dashSearchForm" class="tr-search-box">
+
       <input type="text" class="form-control" id="dashSearchInput" placeholder="Quick search trains…">
+
       <button class="btn btn-tr" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
+
     </form>
+
     <span class="tr-divider-label">Your favorite trains</span>
+
     <div id="dashFavorites">${UI.loading("Loading favorites…")}</div>
+
     <a href="#/trains" class="btn tr-btn-ghost mt-3"><i class="fa-solid fa-train"></i> Go to train tracking</a>
+
   `;
+
   document.getElementById("dashSearchForm").addEventListener("submit", (e) => {
+
     e.preventDefault();
+
     const q = document.getElementById("dashSearchInput").value.trim();
+
     window.location.hash = "#/trains" + (q ? "?q=" + encodeURIComponent(q) : "");
+
   });
+
   try {
+
     const [trains, stations] = await Promise.all([API.getTrains(), API.getStations()]);
+
     document.getElementById("statTrains").textContent = Array.isArray(trains) ? trains.length : (trains.total ?? "—");
+
     document.getElementById("statStations").textContent = Array.isArray(stations) ? stations.length : (stations.total ?? "—");
+
   } catch (err) { /* stats are best-effort */ }
+
   try {
+
     await API.health();
+
     const el = document.getElementById("statSystem");
+
     el.textContent = "Online";
+
     el.style.color = "var(--green)";
+
   } catch (err) {
+
     const el = document.getElementById("statSystem");
+
     el.textContent = "Offline";
+
     el.style.color = "var(--red)";
+
   }
+
   try {
+
     const favs = await API.getFavorites();
+
     const list = Array.isArray(favs) ? favs : (favs.items || []);
+
     document.getElementById("statFavorites").textContent = list.length;
+
     const box = document.getElementById("dashFavorites");
+
     if (!list.length) { box.innerHTML = UI.empty("You haven't added any favorite trains yet."); return; }
+
     box.innerHTML = '<div class="tr-panel">' + list.slice(0, 6).map(t => favoriteRowHTML(t)).join("") + "</div>";
+
   } catch (err) {
+
     document.getElementById("dashFavorites").innerHTML = UI.alertHTML(UI.errorMessage(err));
+
   }
-}
-function favoriteRowHTML(t) {
-  const id = t.train_id ?? t.id;
-  return '<div class="tr-row">' +
-    '<div class="flex-grow-1"><strong>' + UI.escapeHTML(t.train_name || "Train") + '</strong> <span class="tr-mono" style="color:var(--muted)">' + UI.escapeHTML(t.train_number || "") + "</span>" +
-    '<div style="color:var(--muted);font-size:.85rem">' + UI.escapeHTML(t.source || "") + ' → ' + UI.escapeHTML(t.destination || "") + "</div></div>" +
-    UI.statusBadge(t.status) +
-    '<a href="#/train-details?id=' + encodeURIComponent(id) + '" class="btn tr-btn-ghost btn-sm ms-2">View</a></div>';
+
 }
 
+function favoriteRowHTML(t) {
+
+  const id = t.train_id ?? t.id;
+
+  return '<div class="tr-row">' +
+
+    '<div class="flex-grow-1"><strong>' + UI.escapeHTML(t.train_name || "Train") + '</strong> <span class="tr-mono" style="color:var(--muted)">' + UI.escapeHTML(t.train_number || "") + "</span>" +
+
+    '<div style="color:var(--muted);font-size:.85rem">' + UI.escapeHTML(t.source || "") + ' → ' + UI.escapeHTML(t.destination || "") + "</div></div>" +
+
+    UI.statusBadge(t.status) +
+
+    '<a href="#/train-details?id=' + encodeURIComponent(id) + '" class="btn tr-btn-ghost btn-sm ms-2">View</a></div>';
+
+}
+
+
+
 /* =========================================================================
+
    PAGE: TRAINS (list / search / filter / pagination)
+
    ========================================================================= */
+
 let trainsPageState = { all: [], page: 1, pageSize: 10 };
+
 async function renderTrains(app, queryParams) {
+
   const initialQ = queryParams.get("q") || "";
+
   app.innerHTML = `
+
     <h2><i class="fa-solid fa-train"></i> Trains</h2>
+
     <form id="trainsSearchForm" class="row g-2 my-2">
+
       <div class="col-12 col-md-5">
+
         <input type="text" class="form-control" id="trainsSearchInput" placeholder="Search by number or name…" value="${UI.escapeHTML(initialQ)}">
+
       </div>
+
       <div class="col-6 col-md-3">
+
         <select class="form-select" id="trainsTypeFilter"><option value="">All types</option></select>
+
       </div>
+
       <div class="col-6 col-md-2">
+
         <select class="form-select" id="trainsStatusFilter"><option value="">All statuses</option></select>
+
       </div>
+
       <div class="col-12 col-md-2 d-grid">
+
         <button class="btn btn-tr" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+
       </div>
+
     </form>
+
     <div id="trainsResults">${UI.loading("Loading trains…")}</div>
+
     <nav id="trainsPagination" class="mt-3"></nav>
+
   `;
+
   document.getElementById("trainsSearchForm").addEventListener("submit", async (e) => {
+
     e.preventDefault();
+
     const q = document.getElementById("trainsSearchInput").value.trim();
+
     trainsPageState.page = 1;
+
     if (q) {
+
       try {
+
         document.getElementById("trainsResults").innerHTML = UI.loading("Searching…");
+
         const res = await API.searchTrains(q);
+
         trainsPageState.all = Array.isArray(res) ? res : (res.items || []);
+
+        if (!trainsPageState.all.length && /^[0-9]{4,6}$/.test(q)) {
+          const liveUrl = "#/train-details?number=" + encodeURIComponent(q);
+          document.getElementById("trainsResults").innerHTML =
+            '<div class="tr-panel p-3"><h5>No directory match for ' + UI.escapeHTML(q) +
+            '</h5><p class="mb-2">This train is not in the sample Mumbai-local directory. You can still request its live status from the railway provider.</p>' +
+            '<a class="btn btn-tr" href="' + liveUrl + '"><i class="fa-solid fa-location-crosshairs"></i> Track live train ' +
+            UI.escapeHTML(q) + '</a></div>';
+          document.getElementById("trainsPagination").innerHTML = "";
+          return;
+        }
+
         applyTrainFilters();
+
       } catch (err) {
+
         document.getElementById("trainsResults").innerHTML = UI.alertHTML(UI.errorMessage(err));
+
       }
+
     } else {
+
       loadAllTrains();
+
     }
+
   });
+
   document.getElementById("trainsTypeFilter").addEventListener("change", applyTrainFilters);
+
   document.getElementById("trainsStatusFilter").addEventListener("change", applyTrainFilters);
 
+
+
   async function loadAllTrains() {
+
     document.getElementById("trainsResults").innerHTML = UI.loading("Loading trains…");
+
     try {
+
       const res = await API.getTrains();
+
       trainsPageState.all = Array.isArray(res) ? res : (res.items || []);
+
       populateFilters(trainsPageState.all);
+
       applyTrainFilters();
+
     } catch (err) {
+
       document.getElementById("trainsResults").innerHTML = UI.alertHTML(UI.errorMessage(err));
+
     }
+
   }
+
   function populateFilters(list) {
+
     const types = [...new Set(list.map(t => t.train_type).filter(Boolean))];
+
     const statuses = [...new Set(list.map(t => t.status).filter(Boolean))];
+
     const typeSel = document.getElementById("trainsTypeFilter");
+
     const statusSel = document.getElementById("trainsStatusFilter");
+
     types.forEach(t => typeSel.insertAdjacentHTML("beforeend", '<option value="' + UI.escapeHTML(t) + '">' + UI.escapeHTML(t) + "</option>"));
+
     statuses.forEach(s => statusSel.insertAdjacentHTML("beforeend", '<option value="' + UI.escapeHTML(s) + '">' + UI.escapeHTML(s) + "</option>"));
+
   }
+
   if (initialQ) {
+
     document.getElementById("trainsSearchForm").dispatchEvent(new Event("submit"));
+
   } else {
+
     loadAllTrains();
+
   }
+
 }
+
 function applyTrainFilters() {
+
   const type = document.getElementById("trainsTypeFilter").value;
+
   const status = document.getElementById("trainsStatusFilter").value;
+
   let list = trainsPageState.all.slice();
+
   if (type) list = list.filter(t => t.train_type === type);
+
   if (status) list = list.filter(t => t.status === status);
+
   renderTrainsTable(list);
+
 }
+
 function renderTrainsTable(list) {
+
   const resultsBox = document.getElementById("trainsResults");
+
   const pagBox = document.getElementById("trainsPagination");
+
   if (!list.length) {
+
     resultsBox.innerHTML = UI.empty("No trains found. Try a different search or filter.");
+
     pagBox.innerHTML = "";
+
     return;
+
   }
+
   const pageSize = trainsPageState.pageSize;
+
   const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+
   if (trainsPageState.page > totalPages) trainsPageState.page = totalPages;
+
   const start = (trainsPageState.page - 1) * pageSize;
+
   const pageItems = list.slice(start, start + pageSize);
+
   resultsBox.innerHTML = `
+
     <div class="tr-table-wrap"><table class="tr-table">
+
       <thead><tr><th>Number</th><th>Name</th><th>Type</th><th>Source</th><th>Destination</th><th>Status</th><th></th></tr></thead>
+
       <tbody>${pageItems.map(trainRowHTML).join("")}</tbody>
+
     </table></div>`;
+
   let pagHtml = '<ul class="pagination">';
+
   for (let p = 1; p <= totalPages; p++) {
+
     pagHtml += '<li class="page-item ' + (p === trainsPageState.page ? "active" : "") + '"><a class="page-link" href="#" data-page="' + p + '" style="background:var(--panel);border-color:var(--border);color:' + (p === trainsPageState.page ? "#1a1305;background:var(--amber)" : "var(--text)") + '">' + p + "</a></li>";
+
   }
+
   pagHtml += "</ul>";
+
   pagBox.innerHTML = totalPages > 1 ? pagHtml : "";
+
   pagBox.querySelectorAll("[data-page]").forEach(a => {
+
     a.addEventListener("click", (e) => {
+
       e.preventDefault();
+
       trainsPageState.page = parseInt(a.dataset.page, 10);
+
       renderTrainsTable(list);
+
     });
+
   });
+
 }
+
 function trainRowHTML(t) {
+
   const id = t.id ?? t.train_id;
+
   return "<tr><td class=\"tr-mono\">" + UI.escapeHTML(t.train_number) + "</td><td>" + UI.escapeHTML(t.train_name) + "</td><td>" + UI.escapeHTML(t.train_type || "—") +
+
     "</td><td>" + UI.escapeHTML(t.source) + "</td><td>" + UI.escapeHTML(t.destination) + "</td><td>" + UI.statusBadge(t.status) +
+
     '</td><td><a href="#/train-details?id=' + encodeURIComponent(id) + '" class="btn tr-btn-ghost btn-sm">View Details</a></td></tr>';
+
 }
+
+
 
 /* =========================================================================
+
    PAGE: TRAIN DETAILS (live tracking)
+
    ========================================================================= */
+
 let liveRefreshInterval = null;
+let liveVisibilityHandler = null;
+
 function stopLiveRefresh() {
+
   if (liveRefreshInterval) { clearInterval(liveRefreshInterval); liveRefreshInterval = null; }
+  if (liveVisibilityHandler) {
+    document.removeEventListener("visibilitychange", liveVisibilityHandler);
+    liveVisibilityHandler = null;
+  }
+
 }
+
 async function renderTrainDetails(app, queryParams) {
+  stopLiveRefresh();
   const id = queryParams.get("id");
-  if (!id) { app.innerHTML = UI.alertHTML("No train ID was provided."); return; }
-  app.innerHTML = `<div id="trainDetailsRoot">${UI.loading("Loading train details…")}</div>`;
-  const root = document.getElementById("trainDetailsRoot");
-  let train;
-  try {
-    train = await API.getTrain(id);
-  } catch (err) {
-    root.innerHTML = UI.alertHTML(UI.errorMessage(err));
+  const requestedNumber = queryParams.get("number") || queryParams.get("trainNumber");
+  if (!id && !requestedNumber) {
+    app.innerHTML = UI.alertHTML("Choose a train from the directory or search by train number.");
     return;
   }
-  const loggedIn = Auth.isLoggedIn();
-  let isFavorite = false;
-  if (loggedIn) {
-    try {
-      const favs = await API.getFavorites();
-      const list = Array.isArray(favs) ? favs : (favs.items || []);
-      isFavorite = list.some(f => String(f.train_id ?? f.id) === String(id));
-    } catch (e) { /* ignore */ }
-  }
-  root.innerHTML = `
-    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-      <div>
-        <h2 class="mb-0">${UI.escapeHTML(train.train_name)} <span class="tr-mono" style="color:var(--muted);font-size:1rem">${UI.escapeHTML(train.train_number)}</span></h2>
-        <div style="color:var(--muted)">${UI.escapeHTML(train.source)} → ${UI.escapeHTML(train.destination)} · ${UI.statusBadge(train.status)}</div>
-      </div>
-      <button id="favBtn" class="btn ${isFavorite ? "btn-tr" : "btn-tr-outline"}" ${loggedIn ? "" : "disabled title=\"Login to save favorites\""}>
-        <i class="fa-${isFavorite ? "solid" : "regular"} fa-star"></i> ${isFavorite ? "Remove from Favorites" : "Add to Favorites"}
-      </button>
-    </div>
-    <span class="tr-demo-badge mt-3 d-inline-flex"><i class="fa-solid fa-satellite-dish"></i> Demo live location — simulated, refreshes every 10s</span>
-    <div id="train-map" class="mt-3"></div>
-    <div class="tr-info-grid" id="liveInfoGrid"></div>
-    <span class="tr-divider-label">Route</span>
-    <ul class="tr-timeline" id="routeTimeline"><li>${UI.loading("Loading route…")}</li></ul>
-  `;
-  MapModule.create("train-map", [19.0760, 72.8777], 11);
 
-  // favorite toggle
-  const favBtn = document.getElementById("favBtn");
-  let favBusy = false;
-  favBtn.addEventListener("click", async () => {
-    if (!loggedIn || favBusy) return;
-    favBusy = true; favBtn.disabled = true;
+  app.innerHTML = '<div id="trainDetailsRoot">' + UI.loading("Loading train details...") + "</div>";
+  const root = document.getElementById("trainDetailsRoot");
+  let train;
+  if (id) {
     try {
-      if (isFavorite) { await API.removeFavorite(id); isFavorite = false; }
-      else { await API.addFavorite(id); isFavorite = true; }
-      favBtn.className = "btn " + (isFavorite ? "btn-tr" : "btn-tr-outline");
-      favBtn.innerHTML = '<i class="fa-' + (isFavorite ? "solid" : "regular") + ' fa-star"></i> ' + (isFavorite ? "Remove from Favorites" : "Add to Favorites");
+      train = await API.getTrain(id);
     } catch (err) {
-      alert(UI.errorMessage(err));
-    } finally { favBusy = false; favBtn.disabled = false; }
-  });
+      root.innerHTML = UI.alertHTML(UI.errorMessage(err));
+      return;
+    }
+  } else {
+    train = { train_number: requestedNumber, train_name: "Live train" };
+  }
 
-  // route timeline (fetched once; highlighted on every live refresh)
-  let routeStations = [];
-  try {
-    const route = await API.getRoute(id);
-    routeStations = (Array.isArray(route) ? route : (route.stations || route.route || [])).slice()
-      .sort((a, b) => (a.station_order ?? 0) - (b.station_order ?? 0));
-  } catch (err) {
-    document.getElementById("routeTimeline").innerHTML = "<li>" + UI.escapeHTML(UI.errorMessage(err)) + "</li>";
+  root.innerHTML = [
+    '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">',
+      '<div><h2 class="mb-1"><span id="liveTrainName"></span> ',
+        '<span id="liveTrainNumber" class="tr-mono" style="color:var(--muted);font-size:1rem"></span></h2>',
+        '<div id="liveTrainMeta" class="small text-muted">Connecting to live railway data...</div></div>',
+      '<div class="d-flex align-items-center gap-2">',
+        '<span id="liveStatusBadge" class="tr-demo-badge">Connecting...</span>',
+        '<button id="refreshLiveButton" type="button" class="btn btn-tr-outline btn-sm">',
+          '<i class="fa-solid fa-rotate"></i> Refresh</button>',
+      '</div>',
+    '</div>',
+    '<div id="liveProviderNotice" class="small text-muted mt-3">Live train data is being requested. The provider may report station positions instead of exact GPS.</div>',
+    '<div id="train-map" class="mt-3 tr-map-placeholder">Waiting for live train position...</div>',
+    '<div id="liveMapNotice" class="small text-muted mt-2"></div>',
+    '<div class="tr-info-grid mt-3" id="liveInfoGrid"></div>',
+    '<div class="d-flex justify-content-between align-items-center mt-4 flex-wrap gap-2">',
+      '<span class="tr-divider-label">Live route progress</span>',
+      '<span id="routeProgressText" class="small text-muted"></span>',
+    '</div>',
+    '<div class="progress mt-2" role="progressbar" aria-label="Journey progress" style="height:8px">',
+      '<div id="routeProgressBar" class="progress-bar" style="width:0%;background:var(--accent)"></div>',
+    '</div>',
+    '<ul class="tr-timeline mt-3" id="routeTimeline"><li>Waiting for live route...</li></ul>'
+  ].join("");
+
+  document.getElementById("liveTrainName").textContent = train.train_name || "Train";
+  document.getElementById("liveTrainNumber").textContent = train.train_number || "";
+  document.getElementById("liveProviderNotice").textContent = requestedNumber
+    ? "Live running details supplied by RailRadar. Location and speed are shown as returned by the provider."
+    : "Live running details supplied by the Indian Railways Live Info MCP server. The provider may report station positions instead of exact GPS.";
+
+  let trainMapReady = false;
+  let cachedStationCode = "";
+  let cachedStationPoint = null;
+  let refreshInProgress = false;
+
+  async function updateLiveMap(location, liveTrain) {
+    const map = document.getElementById("train-map");
+    const note = document.getElementById("liveMapNotice");
+    if (!map || !note) return;
+
+    let lat = location.latitude ?? location.lat ?? location.coordinates?.latitude ?? location.coordinates?.lat;
+    let lng = location.longitude ?? location.lng ?? location.coordinates?.longitude ?? location.coordinates?.lng;
+    let markerLabel = "Provider-reported coordinates";
+
+    if ((lat == null || lng == null) && location.stationCode) {
+      const endpointPoint = [liveTrain?.train?.source, liveTrain?.train?.destination]
+        .find((point) => point && point.code === location.stationCode && point.lat != null && point.lng != null);
+      if (endpointPoint) {
+        lat = endpointPoint.lat;
+        lng = endpointPoint.lng;
+        markerLabel = "Provider route station marker (not train GPS)";
+      }
+    }
+
+    if ((lat == null || lng == null) && location.stationCode) {
+      if (cachedStationCode !== location.stationCode) {
+        cachedStationCode = location.stationCode;
+        cachedStationPoint = null;
+        try {
+          const station = await API.getStationByCode(location.stationCode);
+          const stationLat = station.latitude ?? station.lat;
+          const stationLng = station.longitude ?? station.lng;
+          if (stationLat != null && stationLng != null) {
+            cachedStationPoint = { lat: Number(stationLat), lng: Number(stationLng) };
+          }
+        } catch (_) {
+          // The local station directory may not include this provider's station.
+        }
+      }
+      if (cachedStationPoint) {
+        lat = cachedStationPoint.lat;
+        lng = cachedStationPoint.lng;
+        markerLabel = "Current station marker (approximate station position, not train GPS)";
+      }
+    }
+
+    // OpenStreetMap station reference for Vangaon (VGN); this is a station marker, not train GPS.
+    const stationCode = String(location.stationCode || "").toUpperCase();
+    const normalizedStationName = String(location.stationName || "").toLowerCase();
+    if ((lat == null || lng == null) && (stationCode === "VGN" || normalizedStationName.includes("vangaon"))) {
+      lat = 19.88299;
+      lng = 72.76317;
+      markerLabel = "Vangaon station marker (approximate; train GPS coordinates not supplied)";
+    }
+
+    lat = lat == null || lat === "" ? NaN : Number(lat);
+    lng = lng == null || lng === "" ? NaN : Number(lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      if (trainMapReady) {
+        MapModule.destroy("train-map");
+        trainMapReady = false;
+      }
+      map.classList.add("tr-map-placeholder");
+      map.textContent = "The provider returned live station and running data but no coordinates for this train.";
+      note.textContent = "No train marker is shown so the map does not imply an exact GPS position.";
+      return;
+    }
+
+    if (!trainMapReady) {
+      map.classList.remove("tr-map-placeholder");
+      map.textContent = "";
+      MapModule.create("train-map", [lat, lng], 12, "satellite");
+      trainMapReady = true;
+    }
+    const stationName = location.stationName || "Train position";
+    MapModule.upsertMarker(
+      "train-map",
+      "live-train",
+      lat,
+      lng,
+      "<strong>" + UI.escapeHTML(train.train_name || "Train") + "</strong><br>" +
+        UI.escapeHTML(stationName) + "<br><small>" + UI.escapeHTML(markerLabel) + "</small>",
+      MapModule.trainIcon
+    );
+    MapModule.panTo("train-map", lat, lng, 12);
+    note.textContent = markerLabel;
   }
 
   async function refreshLive() {
-    try {
-      const [live, next, eta] = await Promise.all([
-        API.getLiveLocation(id),
-        API.getNextStation(id).catch(() => null),
-        API.getETA(id).catch(() => null),
-      ]);
-      const currentStation = live.current_station || (next && next.current_station) || "—";
-      const nextStation = live.next_station || (next && next.next_station) || "—";
-      const speed = live.speed != null ? live.speed + " km/h" : "—";
-      const etaVal = (eta && (eta.eta || eta.eta_minutes || eta.estimated_time)) || live.eta || "—";
-      const lastUpdated = live.last_updated ? UI.formatTime(live.last_updated) : "—";
+    if (refreshInProgress) return;
+    refreshInProgress = true;
+    const button = document.getElementById("refreshLiveButton");
+    const badge = document.getElementById("liveStatusBadge");
+    if (button) button.disabled = true;
+    if (badge) badge.textContent = "Updating...";
 
-      document.getElementById("liveInfoGrid").innerHTML = `
-        <div class="item"><div class="l">Current Station</div><div class="v">${UI.escapeHTML(currentStation)}</div></div>
-        <div class="item"><div class="l">Next Station</div><div class="v">${UI.escapeHTML(nextStation)}</div></div>
-        <div class="item"><div class="l">Speed</div><div class="v">${UI.escapeHTML(speed)}</div></div>
-        <div class="item"><div class="l">ETA</div><div class="v">${UI.escapeHTML(String(etaVal))}</div></div>
-        <div class="item"><div class="l">Last Updated</div><div class="v">${UI.escapeHTML(lastUpdated)}</div></div>
-      `;
-      if (live.latitude != null && live.longitude != null) {
-        const popup = "<strong>" + UI.escapeHTML(train.train_name) + "</strong><br>" +
-          "Current: " + UI.escapeHTML(currentStation) + "<br>Next: " + UI.escapeHTML(nextStation) +
-          "<br>Speed: " + UI.escapeHTML(speed) + "<br>Updated: " + UI.escapeHTML(lastUpdated);
-        MapModule.upsertMarker("train-map", "train-" + id, live.latitude, live.longitude, popup, MapModule.trainIcon);
+    try {
+      const response = requestedNumber
+        ? await API.getLiveLocationByNumber(train.train_number)
+        : await API.getMcpLiveStatus(train.train_number);
+      const envelope = response || {};
+      const report = String(envelope.statusText || "");
+      let live;
+      if (response.dataSource === "railradar" && response.currentLocation) {
+        live = response;
+      } else {
+        try {
+          const parsed = JSON.parse(report || "{}");
+          if (parsed.success === false) throw new Error(parsed.error || "Train lookup failed.");
+          live = parsed.data || parsed;
+        } catch (error) {
+          if (error instanceof SyntaxError) {
+          const capture = (pattern) => (report.match(pattern) || [])[1] || "";
+          const current = capture(/^Current Station:\s*(.+)$/mi);
+          const next = capture(/^Next Stop:\s*(.+?)(?:\s*\(.*)?$/mi);
+          const distance = capture(/^Distance Covered:\s*([\d,.]+)\s*km\s*\/\s*([\d,.]+)\s*km/im);
+          const progress = capture(/^Progress:\s*([\d.]+)%/mi);
+          const delay = capture(/^Delay:\s*(?:(\d+)\s*mins?|On time)/mi);
+          const route = capture(/^Route:\s*(.+)$/mi);
+          const updated = capture(/^Last Updated:\s*(.+)$/mi);
+          live = {
+            trainNumber: capture(/^Current Train Position - .*?\((\d+)\):/mi) || envelope.trainNumber || train.train_number,
+            trainName: capture(/^Current Train Position - (.*?)\s*\(\d+\):/mi) || train.train_name,
+            status: capture(/^Status:\s*(.+)$/mi) || "Status update",
+            isLive: true,
+            lastUpdatedAt: updated,
+            delayMinutes: delay ? Number(delay) : null,
+            train: {},
+            currentLocation: {
+              stationName: current.replace(/\s*\([A-Z0-9]+\)$/, "").replace(/~$/, ""),
+              stationCode: (current.match(/\(([A-Z0-9]+)\)/) || [])[1] || null,
+              status: capture(/^Position:\s*(.+)$/mi),
+              distanceFromOriginKm: distance ? Number(distance.split("/")[0].replace(",", "").trim()) : null
+            },
+            nextHalt: { stationName: next.replace(/\s*\([A-Z0-9]+\)$/, ""), stationCode: (next.match(/\(([A-Z0-9]+)\)/) || [])[1] || null },
+            route: [],
+            providerRoute: route,
+            providerProgress: progress
+          };
+          const totalMatch = report.match(/^Distance Covered:\s*[\d,.]+\s*km\s*\/\s*([\d,.]+)\s*km/im);
+          if (totalMatch) live.train.distance = Number(totalMatch[1].replace(",", ""));
+          } else {
+            throw error;
+          }
+        }
       }
-      renderRouteTimeline(routeStations, currentStation, nextStation);
+      const location = live.currentLocation || {};
+      const liveTrainName = live.trainName || live.train?.name || train.train_name || "Live train";
+      document.getElementById("liveTrainName").textContent = liveTrainName;
+      document.getElementById("liveTrainNumber").textContent = live.trainNumber || train.train_number;
+      const nextHalt = live.nextHalt || {};
+      const route = Array.isArray(live.route) ? live.route : [];
+      const currentStation = location.stationName || location.stationCode || "Not reported";
+      const nextHaltName = nextHalt.stationName || nextHalt.stationCode || "Not reported";
+      const status = String(live.status || location.status || "status unavailable").replace(/[-_]/g, " ");
+      const speedValue = location.speedKmh ?? live.speedKmh;
+      const delayValue = live.delayMinutes ?? location.delayMinutes;
+      const distanceValue = location.distanceFromOriginKm ?? location.distanceFromLastStationKm;
+      const distanceToNextHalt = nextHalt.distance != null && distanceValue != null
+        ? Math.max(0, Number(nextHalt.distance) - Number(distanceValue))
+        : nextHalt.distance;
+      const totalDistance = live.train?.distance;
+      const providerProgress = live.providerProgress === "" || live.providerProgress == null ? null : Number(live.providerProgress);
+      const progress = Number.isFinite(Number(distanceValue)) && Number(totalDistance) > 0
+        ? Math.max(0, Math.min(100, Number(distanceValue) / Number(totalDistance) * 100))
+        : (providerProgress != null && Number.isFinite(providerProgress) ? providerProgress : null);
+      const updated = live.lastUpdatedAt || envelope.meta?.timestamp || null;
+      const updatedLabel = updated ? new Date(updated).toLocaleString() : "Not provided";
+
+      if (badge) badge.textContent = live.isLive ? status.toUpperCase() : "STATUS UPDATE";
+      document.getElementById("liveTrainMeta").textContent =
+        "Source: " + (response.dataSource || "Indian Railways Live Info MCP") + " | Updated " + updatedLabel;
+
+      const progressText = progress == null
+        ? (distanceValue != null ? Number(distanceValue).toFixed(1) + " km from origin" : "Journey progress not provided")
+        : progress.toFixed(1) + "% | " + Number(distanceValue).toFixed(1) + " of " + Number(totalDistance).toFixed(1) + " km";
+      document.getElementById("routeProgressText").textContent = progressText;
+      document.getElementById("routeProgressBar").style.width = (progress == null ? 0 : progress) + "%";
+
+      document.getElementById("liveInfoGrid").innerHTML = [
+        '<div class="item"><div class="l">Running status</div><div class="v">' + UI.escapeHTML(status) + '</div></div>',
+        '<div class="item"><div class="l">Current station</div><div class="v">' + UI.escapeHTML(currentStation) + '</div></div>',
+        '<div class="item"><div class="l">Next halt</div><div class="v">' + UI.escapeHTML(nextHaltName) + '</div></div>',
+        '<div class="item"><div class="l">Speed</div><div class="v">' + UI.escapeHTML(speedValue == null ? "Not provided" : speedValue + " km/h") + '</div></div>',
+        '<div class="item"><div class="l">Delay</div><div class="v">' + UI.escapeHTML(delayValue == null ? "Not provided" : delayValue + " min") + '</div></div>',
+        '<div class="item"><div class="l">Distance to next halt</div><div class="v">' + UI.escapeHTML(nextHalt.distance == null ? "Not provided" : nextHalt.distance + " km") + '</div></div>'
+      ].join("");
+
+      const currentSequence = Number(location.sequence);
+      let currentIndex = route.findIndex((stop) =>
+        (Number.isFinite(currentSequence) && Number(stop.sequence) === currentSequence) ||
+        (location.stationCode && stop.stationCode === location.stationCode)
+      );
+      if (currentIndex < 0) currentIndex = 0;
+      const visibleRoute = route.slice(Math.max(0, currentIndex - 2), currentIndex + 11)
+        .map((stop) => ({ name: stop.stationName || stop.stationCode || "Station" }));
+      const nextRouteStation = route[currentIndex + 1]?.stationName || nextHaltName;
+      renderRouteTimeline(visibleRoute, currentStation, nextRouteStation);
+      await updateLiveMap(location, live);
     } catch (err) {
-      document.getElementById("liveInfoGrid").innerHTML = "";
-      document.getElementById("routeTimeline").parentElement.insertAdjacentHTML("afterbegin", UI.alertHTML(UI.errorMessage(err)));
+      if (badge) badge.textContent = "Live data unavailable";
+      const grid = document.getElementById("liveInfoGrid");
+      if (grid) grid.innerHTML =
+        '<div class="item"><div class="l">Live data</div><div class="v">' +
+        UI.escapeHTML(UI.errorMessage(err)) + '</div></div>';
+      const timeline = document.getElementById("routeTimeline");
+      if (timeline) timeline.innerHTML = "<li>Live route data is temporarily unavailable.</li>";
+      const note = document.getElementById("liveMapNotice");
+      if (note) note.textContent = "The live location could not be refreshed.";
+    } finally {
+      refreshInProgress = false;
+      if (button) button.disabled = false;
     }
   }
+
+  document.getElementById("refreshLiveButton").addEventListener("click", refreshLive);
   await refreshLive();
-  stopLiveRefresh();
-  liveRefreshInterval = setInterval(refreshLive, 10000);
+  liveVisibilityHandler = () => {
+    if (!document.hidden) refreshLive();
+  };
+  document.addEventListener("visibilitychange", liveVisibilityHandler);
+  liveRefreshInterval = setInterval(() => {
+    if (!document.hidden) refreshLive();
+  }, 60000);
 }
+
 function renderRouteTimeline(stations, currentStation, nextStation) {
+
   const el = document.getElementById("routeTimeline");
+
   if (!el) return;
+
   if (!stations.length) { el.innerHTML = "<li>Route information is not available for this train.</li>"; return; }
+
   let passedCurrent = false;
+
   el.innerHTML = stations.map(s => {
+
     const name = s.station_name || s.name || "Station";
+
     let cls = "";
+
     if (name === currentStation) { cls = "current"; passedCurrent = true; }
+
     else if (name === nextStation) { cls = "next"; }
+
     else if (!passedCurrent) { cls = "done"; }
+
     return '<li class="' + cls + '">' + UI.escapeHTML(name) + "</li>";
+
   }).join("");
+
 }
 
+
+
 /* =========================================================================
+
    PAGE: STATIONS
+
    ========================================================================= */
+
 async function renderStations(app) {
+
   app.innerHTML = `
+
     <h2><i class="fa-solid fa-signs-post"></i> Stations</h2>
+
     <input type="text" class="form-control my-2" id="stationsSearch" placeholder="Search stations by name or code…" style="background:var(--panel-2);border:1px solid var(--border);color:var(--text);max-width:420px">
+
     <div id="stations-map" class="my-3"></div>
+
     <div id="stationsResults">${UI.loading("Loading stations…")}</div>
+
   `;
+
   let all = [];
+
   const mapInst = MapModule.create("stations-map", [19.0760, 72.8777], 10);
+
   try {
+
     const res = await API.getStations();
+
     all = Array.isArray(res) ? res : (res.items || []);
+
     all.forEach(s => {
+
       if (s.latitude != null && s.longitude != null) {
+
         MapModule.upsertMarker("stations-map", "st-" + (s.id ?? s.code), s.latitude, s.longitude,
+
           "<strong>" + UI.escapeHTML(s.station_name || s.name) + "</strong><br>" + UI.escapeHTML(s.station_code || s.code || ""), MapModule.stationIcon);
+
       }
+
     });
+
     renderStationsTable(all);
+
   } catch (err) {
+
     document.getElementById("stationsResults").innerHTML = UI.alertHTML(UI.errorMessage(err));
+
   }
+
   document.getElementById("stationsSearch").addEventListener("input", (e) => {
+
     const q = e.target.value.trim().toLowerCase();
+
     const filtered = !q ? all : all.filter(s =>
+
       (s.station_name || s.name || "").toLowerCase().includes(q) ||
+
       (s.station_code || s.code || "").toLowerCase().includes(q));
+
     renderStationsTable(filtered);
+
   });
-}
-function renderStationsTable(list) {
-  const box = document.getElementById("stationsResults");
-  if (!list.length) { box.innerHTML = UI.empty("No stations found."); return; }
-  box.innerHTML = `<div class="tr-table-wrap"><table class="tr-table">
-    <thead><tr><th>Name</th><th>Code</th><th>Latitude</th><th>Longitude</th></tr></thead>
-    <tbody>${list.map(s => (
-      '<tr class="tr-station-row" data-lat="' + (s.latitude ?? "") + '" data-lng="' + (s.longitude ?? "") + '">' +
-      "<td>" + UI.escapeHTML(s.station_name || s.name) + '</td><td class="tr-mono">' + UI.escapeHTML(s.station_code || s.code || "—") +
-      '</td><td class="tr-mono">' + UI.escapeHTML(s.latitude ?? "—") + '</td><td class="tr-mono">' + UI.escapeHTML(s.longitude ?? "—") + "</td></tr>"
-    )).join("")}</tbody></table></div>`;
-  box.querySelectorAll(".tr-station-row").forEach(row => {
-    row.addEventListener("click", () => {
-      const lat = parseFloat(row.dataset.lat), lng = parseFloat(row.dataset.lng);
-      if (!isNaN(lat) && !isNaN(lng)) MapModule.panTo("stations-map", lat, lng, 14);
-    });
-  });
+
 }
 
+function renderStationsTable(list) {
+
+  const box = document.getElementById("stationsResults");
+
+  if (!list.length) { box.innerHTML = UI.empty("No stations found."); return; }
+
+  box.innerHTML = `<div class="tr-table-wrap"><table class="tr-table">
+
+    <thead><tr><th>Name</th><th>Code</th><th>Latitude</th><th>Longitude</th></tr></thead>
+
+    <tbody>${list.map(s => (
+
+      '<tr class="tr-station-row" data-lat="' + (s.latitude ?? "") + '" data-lng="' + (s.longitude ?? "") + '">' +
+
+      "<td>" + UI.escapeHTML(s.station_name || s.name) + '</td><td class="tr-mono">' + UI.escapeHTML(s.station_code || s.code || "—") +
+
+      '</td><td class="tr-mono">' + UI.escapeHTML(s.latitude ?? "—") + '</td><td class="tr-mono">' + UI.escapeHTML(s.longitude ?? "—") + "</td></tr>"
+
+    )).join("")}</tbody></table></div>`;
+
+  box.querySelectorAll(".tr-station-row").forEach(row => {
+
+    row.addEventListener("click", () => {
+
+      const lat = parseFloat(row.dataset.lat), lng = parseFloat(row.dataset.lng);
+
+      if (!isNaN(lat) && !isNaN(lng)) MapModule.panTo("stations-map", lat, lng, 14);
+
+    });
+
+  });
+
+}
+
+
+
 /* =========================================================================
+
    PAGE: FAVORITES
+
    ========================================================================= */
+
 async function renderFavorites(app) {
+
   if (!Auth.requireAuth()) return;
+
   app.innerHTML = `<h2><i class="fa-solid fa-star"></i> Favorites</h2><div id="favResults">${UI.loading("Loading favorites…")}</div>`;
+
   const box = document.getElementById("favResults");
+
   try {
+
     const res = await API.getFavorites();
+
     const list = Array.isArray(res) ? res : (res.items || []);
+
     if (!list.length) { box.innerHTML = UI.empty("You haven't added any favorite trains yet. Browse trains and tap the star to add one."); return; }
+
     box.innerHTML = `<div class="tr-table-wrap"><table class="tr-table">
+
       <thead><tr><th>Number</th><th>Name</th><th>Route</th><th>Status</th><th></th></tr></thead>
+
       <tbody>${list.map(favTableRowHTML).join("")}</tbody></table></div>`;
+
     box.querySelectorAll("[data-remove]").forEach(btn => {
+
       btn.addEventListener("click", async () => {
+
         btn.disabled = true;
+
         try {
+
           await API.removeFavorite(btn.dataset.remove);
+
           renderFavorites(document.getElementById("app"));
+
         } catch (err) {
+
           alert(UI.errorMessage(err));
+
           btn.disabled = false;
+
         }
+
+      });
+
+    });
+
+  } catch (err) {
+
+    box.innerHTML = UI.alertHTML(UI.errorMessage(err));
+
+  }
+
+}
+
+function favTableRowHTML(t) {
+
+  const id = t.train_id ?? t.id;
+
+  return "<tr><td class=\"tr-mono\">" + UI.escapeHTML(t.train_number) + "</td><td>" + UI.escapeHTML(t.train_name) +
+
+    "</td><td>" + UI.escapeHTML(t.source) + " → " + UI.escapeHTML(t.destination) + "</td><td>" + UI.statusBadge(t.status) +
+
+    '</td><td class="d-flex gap-2"><a href="#/train-details?id=' + encodeURIComponent(id) + '" class="btn tr-btn-ghost btn-sm">View</a>' +
+
+    '<button class="btn btn-outline-danger btn-sm" data-remove="' + encodeURIComponent(id) + '">Remove</button></td></tr>';
+
+}
+
+
+
+/* =========================================================================
+
+   PAGE: PROFILE
+
+   ========================================================================= */
+
+// Mumbai local station names (directory count 126): https://www.railwise.in/mumbai/station/
+const MUMBAI_SUBURBAN_STATION_NAMES = [
+  "Airoli",
+  "Ambernath",
+  "Ambivli",
+  "Andheri",
+  "Asangaon",
+  "Atgaon",
+  "Badlapur",
+  "Bamandongri",
+  "Bandra",
+  "Belapur CBD",
+  "Bhandup",
+  "Bhayandar",
+  "Bhivpuri Road",
+  "Boisar",
+  "Borivali",
+  "Byculla",
+  "Charni Road",
+  "Chembur",
+  "Chhatrapati Shivaji Maharaj Terminus (CSMT)",
+  "Chinchpokli",
+  "Chunabhatti",
+  "Churchgate",
+  "Cotton Green",
+  "CST (Harbour)",
+  "Currey Road",
+  "Dadar (Western)",
+  "Dadar (Central)",
+  "Dahanu Road",
+  "Dahisar",
+  "Digha Gaon",
+  "Diva Junction",
+  "Dockyard Road",
+  "Dolavli",
+  "Dombivli",
+  "Dronagiri",
+  "Gavhan",
+  "Ghansoli",
+  "Ghatkopar",
+  "Goregaon",
+  "Govandi",
+  "Grant Road",
+  "GTB Nagar",
+  "Jogeshwari",
+  "Juinagar",
+  "Kalva",
+  "Kalyan Junction",
+  "Kandivali",
+  "Kanjurmarg",
+  "Karjat",
+  "Kasara",
+  "Kelavli",
+  "Kelve Road",
+  "Khadavli",
+  "Khandeshwar",
+  "Khar Road",
+  "Khardi",
+  "Kharghar",
+  "Kharkopar",
+  "Khopoli",
+  "Kings Circle",
+  "Kopar",
+  "Koparkhairane",
+  "Kurla (Central)",
+  "Kurla (Harbour)",
+  "Lower Parel",
+  "Lowjee",
+  "Mahalaxmi",
+  "Mahim Junction",
+  "Malad",
+  "Mankhurd",
+  "Mansarovar",
+  "Marine Lines",
+  "Masjid",
+  "Matunga",
+  "Matunga Road",
+  "Mira Road",
+  "Mulund",
+  "Mumbai Central",
+  "Mumbra",
+  "Nahur",
+  "Naigaon",
+  "Nalasopara",
+  "Neral",
+  "Nerul",
+  "Nhava Sheva",
+  "Palasdhari",
+  "Palghar",
+  "Panvel",
+  "Parel",
+  "Prabhadevi",
+  "Rabale",
+  "Ram Mandir",
+  "Reay Road",
+  "Sandhurst Road",
+  "Sanpada",
+  "Santacruz",
+  "Saphale",
+  "Seawoods Darave",
+  "Sewri",
+  "Shahad",
+  "Shelu",
+  "Shematikhar",
+  "Sion",
+  "Targhar",
+  "Thakurli",
+  "Thane",
+  "Thansit",
+  "Tilak Nagar",
+  "Titwala",
+  "Turbhe",
+  "Ulhasnagar",
+  "Umbermali",
+  "Umroli",
+  "Uran",
+  "Vaitarna",
+  "Vangani",
+  "Vangaon",
+  "Vasai Road",
+  "Vashi",
+  "Vasind",
+  "Vidyavihar",
+  "Vikhroli",
+  "Vile Parle",
+  "Virar",
+  "Vithalwadi",
+  "Wadala Road",
+];
+
+// Sample station orders for major Mumbai suburban corridors. These are route
+// examples, not individual train schedules. Intermediate map points are
+// schematic estimates between known station coordinates.
+const MUMBAI_SAMPLE_CORRIDORS = [
+  { name: "Central Main Line", stops: ["CSMT", "Masjid", "Sandhurst Road", "Byculla", "Chinchpokli", "Currey Road", "Parel", "Dadar", "Matunga", "Sion", "Kurla", "Vidyavihar", "Ghatkopar", "Vikhroli", "Kanjurmarg", "Bhandup", "Nahur", "Mulund", "Thane", "Kalwa", "Mumbra", "Diva", "Kopar", "Dombivli", "Thakurli", "Kalyan"] },
+  { name: "Central Line · Kasara branch", stops: ["CSMT", "Masjid", "Sandhurst Road", "Byculla", "Chinchpokli", "Currey Road", "Parel", "Dadar", "Matunga", "Sion", "Kurla", "Vidyavihar", "Ghatkopar", "Vikhroli", "Kanjurmarg", "Bhandup", "Nahur", "Mulund", "Thane", "Kalwa", "Mumbra", "Diva", "Kopar", "Dombivli", "Thakurli", "Kalyan", "Shahad", "Ambivli", "Titwala", "Khadavli", "Vasind", "Asangaon", "Atgaon", "Thansit", "Khardi", "Umbermali", "Kasara"] },
+  { name: "Central Line · Khopoli branch", stops: ["CSMT", "Masjid", "Sandhurst Road", "Byculla", "Chinchpokli", "Currey Road", "Parel", "Dadar", "Matunga", "Sion", "Kurla", "Vidyavihar", "Ghatkopar", "Vikhroli", "Kanjurmarg", "Bhandup", "Nahur", "Mulund", "Thane", "Kalwa", "Mumbra", "Diva", "Kopar", "Dombivli", "Thakurli", "Kalyan", "Vithalwadi", "Ulhasnagar", "Ambernath", "Badlapur", "Vangani", "Shelu", "Neral", "Bhivpuri Road", "Karjat", "Palasdari", "Kelavli", "Dolavli", "Lowjee", "Khopoli"] },
+  { name: "Western Line", stops: ["Churchgate", "Marine Lines", "Charni Road", "Grant Road", "Mumbai Central", "Mahalaxmi", "Lower Parel", "Prabhadevi", "Dadar", "Matunga Road", "Mahim", "Bandra", "Khar Road", "Santacruz", "Vile Parle", "Andheri", "Jogeshwari", "Ram Mandir", "Goregaon", "Malad", "Kandivali", "Borivali", "Dahisar", "Mira Road", "Bhayandar", "Naigaon", "Vasai Road", "Nallasopara", "Virar", "Vaitarna", "Saphale", "Kelve Road", "Palghar", "Umroli", "Boisar", "Vangaon", "Dahanu Road"] },
+  { name: "Harbour Line · Panvel", stops: ["CSMT", "Masjid", "Sandhurst Road", "Dockyard Road", "Reay Road", "Cotton Green", "Sewri", "Wadala Road", "GTB Nagar", "Chunabhatti", "Kurla", "Tilak Nagar", "Chembur", "Govandi", "Mankhurd", "Vashi", "Sanpada", "Juinagar", "Nerul", "Seawoods Darave", "Belapur CBD", "Kharghar", "Mansarovar", "Khandeshwar", "Panvel"] },
+  { name: "Trans-Harbour Line", stops: ["Thane", "Airoli", "Rabale", "Ghansoli", "Koparkhairane", "Turbhe", "Sanpada", "Vashi"] },
+  { name: "Uran Line", stops: ["Nerul", "Seawoods Darave", "Bamandongri", "Kharkopar", "Gavhan", "Dronagiri", "Uran"] }
+];
+
+const MUMBAI_SAMPLE_ANCHORS = {
+  "CSMT": [18.9398, 72.8355], "Masjid": [18.9469, 72.8386], "Sandhurst Road": [18.9608, 72.8408],
+  "Byculla": [18.9767, 72.8325], "Dadar": [19.0186, 72.8424], "Kurla": [19.0652, 72.8794],
+  "Ghatkopar": [19.0860, 72.9081], "Thane": [19.1860, 72.9756], "Diva": [19.1853, 73.0430],
+  "Kalyan": [19.2360, 73.1300], "Churchgate": [18.9322, 72.8264], "Mumbai Central": [18.9690, 72.8194],
+  "Bandra": [19.0544, 72.8408], "Andheri": [19.1197, 72.8464], "Borivali": [19.2288, 72.8570],
+  "Virar": [19.4557, 72.8118], "Wadala Road": [19.0163, 72.8586], "Chembur": [19.0622, 72.9005],
+  "Vashi": [19.0634, 72.9988], "Panvel": [18.9910, 73.1185], "Nerul": [19.0330, 73.0180],
+  "Uran": [18.8780, 72.9380], "Kasara": [19.6340, 73.4840], "Khopoli": [18.7850, 73.3450],
+  "Dahanu Road": [19.9900, 72.7400]
+};
+
+async function renderJourneyPlanner(app) {
+  app.innerHTML = `
+    <section class="tr-panel journey-planner">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div><h2><i class="fa-solid fa-route"></i> Plan a Journey</h2><p class="text-muted mb-1">Choose where you’re starting and where you’re going.</p></div>
+        <span class="tr-demo-badge">Mumbai local demo routes</span>
+      </div>
+      <p class="small text-muted">Station names cover the Mumbai suburban network. Train matches come from this project’s smaller sample route dataset, and the map line is an approximate path through listed stops.</p>
+      <form id="journeyForm" class="journey-form">
+        <div><label class="form-label" for="journeyOrigin">From</label><select class="form-select" id="journeyOrigin" required><option value="">Choose a station</option></select></div>
+        <button class="journey-swap btn tr-btn-ghost" type="button" id="journeySwap" aria-label="Swap stations"><i class="fa-solid fa-right-left"></i></button>
+        <div><label class="form-label" for="journeyDestination">To</label><select class="form-select" id="journeyDestination" required><option value="">Choose a station</option></select></div>
+        <button class="btn btn-tr" id="journeySearch" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Find route</button>
+      </form>
+      <div id="journeyNotice" class="small text-muted mt-2" aria-live="polite"></div>
+      <div class="journey-results-layout mt-3">
+        <div id="journeyMap" class="journey-map tr-map-placeholder">Choose two stations to see the route map.</div>
+        <div id="journeyResults" class="journey-results"><div class="text-muted">Choose your stations to find a direct route.</div></div>
+      </div>
+    </section>`;
+  const originSelect = document.getElementById("journeyOrigin");
+  const destinationSelect = document.getElementById("journeyDestination");
+  const results = document.getElementById("journeyResults");
+  const notice = document.getElementById("journeyNotice");
+  const mapId = "journeyMap";
+  let directRoutes = [];
+
+  try {
+    const [stations, trainPage] = await Promise.all([API.getStations(), API.getTrains({ page: 1, limit: 100 })]);
+    const stationNames = Array.from(new Set([
+      ...stations.map(station => station.name),
+      ...MUMBAI_SUBURBAN_STATION_NAMES
+    ])).sort((a, b) => a.localeCompare(b));
+    const optionHtml = stationNames.map(name =>
+      '<option value="' + UI.escapeHTML(name) + '">' + UI.escapeHTML(name) + '</option>'
+    ).join("");
+    originSelect.insertAdjacentHTML("beforeend", optionHtml);
+    destinationSelect.insertAdjacentHTML("beforeend", optionHtml);
+    const trains = trainPage.items || [];
+    notice.textContent = "Loading " + trains.length + " sample train routes…";
+    const details = await Promise.all(trains.map(async train => {
+      try { return await API.getTrain(train.id); } catch (_) { return null; }
+    }));
+    directRoutes = details.filter(train => train && Array.isArray(train.stops) && train.stops.length > 1);
+    function buildSchematicStops(stationNames) {
+      const anchors = stationNames.map((name, index) => ({ index, point: MUMBAI_SAMPLE_ANCHORS[name] })).filter(item => item.point);
+      if (anchors.length < 2) return [];
+      return stationNames.map((stationName, index) => {
+        let left = anchors[0], right = anchors[anchors.length - 1];
+        for (let i = 0; i < anchors.length - 1; i++) {
+          if (anchors[i].index <= index && anchors[i + 1].index >= index) {
+            left = anchors[i]; right = anchors[i + 1]; break;
+          }
+        }
+        const span = right.index - left.index || 1;
+        const fraction = (index - left.index) / span;
+        return {
+          station_id: index + 1,
+          station_name: stationName,
+          station_code: stationName.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5),
+          latitude: left.point[0] + (right.point[0] - left.point[0]) * fraction,
+          longitude: left.point[1] + (right.point[1] - left.point[1]) * fraction
+        };
+      });
+    }
+    const sampleCorridorRoutes = MUMBAI_SAMPLE_CORRIDORS.flatMap(corridor => {
+      const forwardStops = buildSchematicStops(corridor.stops);
+      if (forwardStops.length < 2) return [];
+      const makeRoute = (direction, stops) => ({
+        train_name: corridor.name + " · Sample route (" + direction + ")",
+        train_type: "Sample route",
+        is_sample_corridor: true,
+        stops
+      });
+      return [makeRoute("outbound", forwardStops), makeRoute("inbound", [...forwardStops].reverse())];
+    });
+    directRoutes.push(...sampleCorridorRoutes);
+    notice.innerHTML = 'Includes sample station sequences for Central, Western, Harbour, Trans-Harbour and Uran corridors. Sample map points are approximate; this is not a timetable. Sources: <a href="https://data.opencity.in/dataset/mumbai-suburban-network-2025" target="_blank" rel="noopener">BMC suburban network</a> · <a href="https://wr.indianrailways.gov.in/offerings/custom/Mumbai%20Suburban/preview/523" target="_blank" rel="noopener">Western Railway timetable</a>.';
+  } catch (error) {
+    results.innerHTML = UI.alertHTML(UI.errorMessage(error));
+    return;
+  }
+
+  function routeStationKey(name) {
+    let key = String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+    if (key.startsWith("chhatrapatishivajimaharajterminus") || key === "cstharbour") return "csmt";
+    if (key === "dadarwestern" || key === "dadarcentral") return "dadar";
+    if (key === "kurlaordinary" || key === "kurlaharbour" || key === "kurlacentral") return "kurla";
+    return key.replace(/junction|jn$/, "");
+  }
+
+  function showRoute(train, stops) {
+    const mapEl = document.getElementById(mapId);
+    mapEl.classList.remove("tr-map-placeholder");
+    MapModule.create(mapId, [19.0760, 72.8777], 11);
+    MapModule.drawRoute(mapId, stops.map(stop => [Number(stop.latitude), Number(stop.longitude)]));
+    stops.forEach((stop, index) => {
+      const label = index === 0 ? "Start" : index === stops.length - 1 ? "Destination" : "Stop " + index;
+      const popup = "<strong>" + UI.escapeHTML(label) + "</strong><br>" + UI.escapeHTML(stop.station_name) + " (" + UI.escapeHTML(stop.station_code) + ")";
+      MapModule.upsertMarker(mapId, "stop-" + index, stop.latitude, stop.longitude, popup, MapModule.stationIcon);
+    });
+    document.getElementById("journeyRouteTitle").textContent = train.train_name + " · " + stops[0].station_name + " to " + stops[stops.length - 1].station_name;
+    document.getElementById("journeyStopList").innerHTML = stops.map((stop, index) =>
+      '<li class="journey-stop"><span class="journey-stop-dot ' + (index === 0 || index === stops.length - 1 ? "journey-stop-end" : "") +
+      '"></span><span>' + UI.escapeHTML(stop.station_name) + '</span></li>'
+    ).join("");
+  }
+
+  function clearResults(message) {
+    MapModule.destroy(mapId);
+    document.getElementById(mapId).classList.add("tr-map-placeholder");
+    document.getElementById(mapId).textContent = message;
+    results.innerHTML = '<div class="text-muted">' + UI.escapeHTML(message) + '</div>';
+  }
+
+  document.getElementById("journeySwap").addEventListener("click", () => {
+    const value = originSelect.value;
+    originSelect.value = destinationSelect.value;
+    destinationSelect.value = value;
+  });
+
+  document.getElementById("journeyForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const originValue = originSelect.value.trim();
+    const destinationValue = destinationSelect.value.trim();
+    const originName = routeStationKey(originValue);
+    const destinationName = routeStationKey(destinationValue);
+    if (!originValue || !destinationValue || originName === destinationName) {
+      clearResults("Choose two different stations.");
+      return;
+    }
+    const candidates = [];
+    directRoutes.forEach(train => {
+      const from = train.stops.findIndex(stop => routeStationKey(stop.station_name) === originName);
+      const to = train.stops.findIndex(stop => routeStationKey(stop.station_name) === destinationName);
+      if (from >= 0 && to > from) candidates.push({ train, stops: train.stops.slice(from, to + 1) });
+    });
+    candidates.sort((a, b) => Number(!!a.train.is_sample_corridor) - Number(!!b.train.is_sample_corridor) || a.stops.length - b.stops.length);
+    if (!candidates.length) {
+      clearResults("No direct sample route for this pair. Try stations on the same suburban line, such as Thane to Dombivli or Andheri to Borivali.");
+      return;
+    }
+
+    results.innerHTML = '<h5 class="mb-1">Direct routes</h5><p class="small text-muted">Select a train to see its route.</p>' +
+      '<div class="journey-candidate-list">' + candidates.map((item, index) =>
+        '<button type="button" class="journey-candidate" data-route-index="' + index + '">' +
+        '<strong>' + UI.escapeHTML(item.train.train_name) + '</strong><span>' + item.stops.length + ' stations · ' +
+        UI.escapeHTML(item.train.train_type || "Train") + '</span></button>'
+      ).join("") + '</div><div class="journey-selected-route"><h6 id="journeyRouteTitle"></h6><ol id="journeyStopList" class="journey-stop-list"></ol></div>';
+
+    results.querySelectorAll("[data-route-index]").forEach(button => {
+      button.addEventListener("click", () => {
+        results.querySelectorAll("[data-route-index]").forEach(item => item.classList.remove("selected"));
+        button.classList.add("selected");
+        const choice = candidates[Number(button.dataset.routeIndex)];
+        showRoute(choice.train, choice.stops);
       });
     });
-  } catch (err) {
-    box.innerHTML = UI.alertHTML(UI.errorMessage(err));
-  }
-}
-function favTableRowHTML(t) {
-  const id = t.train_id ?? t.id;
-  return "<tr><td class=\"tr-mono\">" + UI.escapeHTML(t.train_number) + "</td><td>" + UI.escapeHTML(t.train_name) +
-    "</td><td>" + UI.escapeHTML(t.source) + " → " + UI.escapeHTML(t.destination) + "</td><td>" + UI.statusBadge(t.status) +
-    '</td><td class="d-flex gap-2"><a href="#/train-details?id=' + encodeURIComponent(id) + '" class="btn tr-btn-ghost btn-sm">View</a>' +
-    '<button class="btn btn-outline-danger btn-sm" data-remove="' + encodeURIComponent(id) + '">Remove</button></td></tr>';
+    const first = results.querySelector("[data-route-index]");
+    first.classList.add("selected");
+    showRoute(candidates[0].train, candidates[0].stops);
+  });
 }
 
-/* =========================================================================
-   PAGE: PROFILE
-   ========================================================================= */
-async function renderProfile(app) {
-  if (!Auth.requireAuth()) return;
-  app.innerHTML = `<h2><i class="fa-solid fa-user"></i> Profile</h2><div id="profileBox">${UI.loading("Loading profile…")}</div>`;
-  const box = document.getElementById("profileBox");
-  try {
-    const user = await API.getCurrentUser();
-    Auth.setSession(Auth.getToken(), user);
-    box.innerHTML = `
-      <div class="tr-panel" style="max-width:480px">
-        <div class="tr-info-grid" style="grid-template-columns:1fr">
-          <div class="item"><div class="l">Name</div><div class="v" style="font-family:var(--font-body)">${UI.escapeHTML(user.name || "—")}</div></div>
-          <div class="item"><div class="l">Email</div><div class="v" style="font-family:var(--font-body)">${UI.escapeHTML(user.email || "—")}</div></div>
-          <div class="item"><div class="l">Account Status</div><div class="v" style="font-family:var(--font-body)">${UI.escapeHTML(user.status || (user.is_active ? "Active" : "—"))}</div></div>
-          <div class="item"><div class="l">Created</div><div class="v" style="font-family:var(--font-body)">${UI.formatDate(user.created_at)}</div></div>
-        </div>
-        <button class="btn btn-outline-danger w-100 mt-3" id="profileLogoutBtn"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
-      </div>`;
-    document.getElementById("profileLogoutBtn").addEventListener("click", () => {
-      Auth.logout();
-      window.location.hash = "#/";
-    });
-  } catch (err) {
-    box.innerHTML = UI.alertHTML(UI.errorMessage(err));
+async function renderRailwayQA(app) {
+  let contextTrainNumber = new URLSearchParams(location.hash.split("?")[1] || "").get("number");
+  const conversationHistory = [];
+  app.innerHTML = `
+    <section class="tr-card" style="max-width:820px;margin:0 auto;padding:1.5rem">
+      <h2><i class="fa-solid fa-comments"></i> Ask Railways</h2>
+      <p class="text-muted">Ask railway questions in your own words. For sample Mumbai local routes, try <a href="#/journey-planner">Plan a Journey</a>.</p>
+      <div class="small text-muted mb-3">Ask anything about railways. Current train details are fetched from the third-party railway provider and may be delayed. Your question and recent chat are sent to Google Gemini to generate the answer.</div>
+      <div id="qaMessages" aria-live="polite" style="display:flex;flex-direction:column;gap:.8rem;margin:1rem 0"></div>
+      <form id="qaForm" style="display:flex;gap:.6rem">
+        <input id="qaInput" class="form-control" maxlength="500" placeholder="Ask any railway question in your own words…" required>
+        <button id="qaSend" class="btn btn-tr" type="submit"><i class="fa-solid fa-paper-plane"></i> Ask</button>
+      </form>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">
+        <button type="button" class="btn tr-btn-ghost btn-sm qa-suggestion">Where is train 12925 now?</button>
+        <button type="button" class="btn tr-btn-ghost btn-sm qa-suggestion">What are the next stations for train 12925?</button>
+        <button type="button" class="btn tr-btn-ghost btn-sm qa-suggestion">Show the route for train 12925</button>
+      </div>
+    </section>`;
+  const messages = document.getElementById("qaMessages");
+  const form = document.getElementById("qaForm");
+  const input = document.getElementById("qaInput");
+  function addMessage(role, text) {
+    const bubble = document.createElement("div");
+    bubble.style.cssText = "padding:.85rem 1rem;border:1px solid var(--border);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;" +
+      (role === "user" ? "align-self:flex-end;background:var(--panel-2);max-width:90%" : "align-self:flex-start;max-width:100%");
+    bubble.textContent = text;
+    messages.appendChild(bubble);
+    bubble.scrollIntoView({ block: "nearest" });
+    return bubble;
   }
-}
-
-/* =========================================================================
-   ROUTER
-   ========================================================================= */
-function cleanupPage() {
-  stopLiveRefresh();
-  MapModule.destroyAll();
-}
-async function router() {
-  cleanupPage();
-  const hash = location.hash || "#/";
-  const [rawPath, qs] = hash.slice(1).split("?");
-  const path = rawPath || "/";
-  const params = new URLSearchParams(qs || "");
-  const app = document.getElementById("app");
-  renderNavbar();
-  document.getElementById("navLinks").classList.remove("open");
-  window.scrollTo(0, 0);
-  try {
-    switch (path) {
-      case "/": await renderLanding(app); break;
-      case "/login": renderLogin(app); break;
-      case "/register": renderRegister(app); break;
-      case "/dashboard": await renderDashboard(app); break;
-      case "/trains": await renderTrains(app, params); break;
-      case "/train-details": await renderTrainDetails(app, params); break;
-      case "/stations": await renderStations(app); break;
-      case "/favorites": await renderFavorites(app); break;
-      case "/profile": await renderProfile(app); break;
-      default: app.innerHTML = UI.empty("Page not found.") + '<div class="text-center"><a href="#/" class="btn btn-tr mt-2">Go home</a></div>';
+  document.querySelectorAll(".qa-suggestion").forEach(button => {
+    button.addEventListener("click", () => { input.value = button.textContent; form.requestSubmit(); });
+  });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const question = input.value.trim();
+    if (!question) return;
+    addMessage("user", question);
+    const historyForRequest = conversationHistory.slice(-10);
+    conversationHistory.push({ role: "user", content: question });
+    input.value = "";
+    input.disabled = true;
+    document.getElementById("qaSend").disabled = true;
+    const pending = addMessage("assistant", "Checking the railway data provider…");
+    try {
+      const result = await API.askRailwayQuestion(question, contextTrainNumber, historyForRequest);
+      pending.textContent = result.answer || "Gemini returned no answer.";
+      conversationHistory.push({ role: "assistant", content: result.answer || "" });
+      if (result.train_number) contextTrainNumber = result.train_number;
+      const source = document.createElement("small");
+      source.className = "text-muted";
+      source.textContent = "Answer: " + (result.data_source || "Gemini AI with live railway lookups when needed");
+      pending.appendChild(document.createElement("br"));
+      pending.appendChild(source);
+    } catch (error) {
+      pending.textContent = UI.errorMessage(error);
+    } finally {
+      input.disabled = false;
+      document.getElementById("qaSend").disabled = false;
+      input.focus();
     }
-  } catch (err) {
-    app.innerHTML = UI.alertHTML(UI.errorMessage(err));
-  }
+  });
+  if (contextTrainNumber) input.placeholder = "Ask about train " + contextTrainNumber + "…";
 }
+
+async function renderProfile(app) {
+
+  if (!Auth.requireAuth()) return;
+
+  app.innerHTML = `<h2><i class="fa-solid fa-user"></i> Profile</h2><div id="profileBox">${UI.loading("Loading profile…")}</div>`;
+
+  const box = document.getElementById("profileBox");
+
+  try {
+
+    const user = await API.getCurrentUser();
+
+    Auth.setSession(Auth.getToken(), user);
+
+    box.innerHTML = `
+
+      <div class="tr-panel" style="max-width:480px">
+
+        <div class="tr-info-grid" style="grid-template-columns:1fr">
+
+          <div class="item"><div class="l">Name</div><div class="v" style="font-family:var(--font-body)">${UI.escapeHTML(user.name || "—")}</div></div>
+
+          <div class="item"><div class="l">Email</div><div class="v" style="font-family:var(--font-body)">${UI.escapeHTML(user.email || "—")}</div></div>
+
+          <div class="item"><div class="l">Account Status</div><div class="v" style="font-family:var(--font-body)">${UI.escapeHTML(user.status || (user.is_active ? "Active" : "—"))}</div></div>
+
+          <div class="item"><div class="l">Created</div><div class="v" style="font-family:var(--font-body)">${UI.formatDate(user.created_at)}</div></div>
+
+        </div>
+
+        <button class="btn btn-outline-danger w-100 mt-3" id="profileLogoutBtn"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+
+      </div>`;
+
+    document.getElementById("profileLogoutBtn").addEventListener("click", () => {
+
+      Auth.logout();
+
+      window.location.hash = "#/";
+
+    });
+
+  } catch (err) {
+
+    box.innerHTML = UI.alertHTML(UI.errorMessage(err));
+
+  }
+
+}
+
+
+
+/* =========================================================================
+
+   ROUTER
+
+   ========================================================================= */
+
+function cleanupPage() {
+
+  stopLiveRefresh();
+
+  MapModule.destroyAll();
+
+}
+
+async function router() {
+
+  cleanupPage();
+
+  const hash = location.hash || "#/";
+
+  const [rawPath, qs] = hash.slice(1).split("?");
+
+  const path = rawPath || "/";
+
+  const params = new URLSearchParams(qs || "");
+
+  const app = document.getElementById("app");
+
+  renderNavbar();
+
+  document.getElementById("navLinks").classList.remove("open");
+
+  window.scrollTo(0, 0);
+
+  try {
+
+    switch (path) {
+
+      case "/": await renderLanding(app); break;
+
+      case "/login": renderLogin(app); break;
+
+      case "/register": renderRegister(app); break;
+
+      case "/dashboard": await renderDashboard(app); break;
+
+      case "/trains": await renderTrains(app, params); break;
+
+      case "/train-details": await renderTrainDetails(app, params); break;
+
+      case "/stations": await renderStations(app); break;
+
+      case "/journey-planner": await renderJourneyPlanner(app); break;
+
+      case "/ask": await renderRailwayQA(app); break;
+
+      case "/favorites": await renderFavorites(app); break;
+
+      case "/profile": await renderProfile(app); break;
+
+      default: app.innerHTML = UI.empty("Page not found.") + '<div class="text-center"><a href="#/" class="btn btn-tr mt-2">Go home</a></div>';
+
+    }
+
+  } catch (err) {
+
+    app.innerHTML = UI.alertHTML(UI.errorMessage(err));
+
+  }
+
+}
+
 window.addEventListener("hashchange", router);
+
 window.addEventListener("beforeunload", cleanupPage);
+
 window.addEventListener("DOMContentLoaded", router);
+
 </script>
+
 </body>
+
 </html>
+

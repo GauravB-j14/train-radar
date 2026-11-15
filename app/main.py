@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import API_V1_PREFIX, DEMO_DATA_NOTICE, get_settings
 from app.database import SessionLocal, init_db
-from app.routers import favorites, routes, stations, trains, users
+from app.routers import favorites, qa, routes, stations, trains, users
 from app.schemas import HealthResponse
 from app.seed.seed_data import seed_demo_data
 
@@ -36,6 +36,7 @@ tags_metadata = [
     {"name": "Stations", "description": "Station information."},
     {"name": "Routes & Live Location", "description": "Train routes and DEMO live location, next station and ETA."},
     {"name": "Favorites", "description": "Your favorite trains (login required)."},
+    {"name": "Railway Q&A", "description": "Ask questions using live railway MCP data."},
     {"name": "Health", "description": "Service health check."},
 ]
 
@@ -82,6 +83,7 @@ app.include_router(trains.router, prefix=API_V1_PREFIX)
 app.include_router(stations.router, prefix=API_V1_PREFIX)
 app.include_router(routes.router, prefix=API_V1_PREFIX)
 app.include_router(favorites.router, prefix=API_V1_PREFIX)
+app.include_router(qa.router, prefix=API_V1_PREFIX)
 
 
 @app.get(f"{API_V1_PREFIX}/health", response_model=HealthResponse, tags=["Health"], summary="Health check")

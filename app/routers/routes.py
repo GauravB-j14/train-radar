@@ -1,6 +1,9 @@
 """Train routes (ordered stops) and live location / next station / ETA."""
 
-from fastapi import APIRouter, HTTPException, status
+from datetime import date as Date
+
+from fastapi import APIRouter, HTTPException, Query, status
+from app.services.railradar_service import get_station_live_board, get_train_live_data
 
 from app import crud
 from app.dependencies import DbSession, TrainServiceDep
@@ -12,9 +15,42 @@ from app.schemas import (
     TrainRouteResponse,
 )
 from app.services.eta_service import build_eta_notice, calculate_eta
+from app.services.railway_mcp_service import get_train_live_status
 from app.services.train_service import LiveLocation
 
 router = APIRouter(prefix="/routes", tags=["Routes & Live Location"])
+
+
+@router.get("/station/{station_code}/live", summary="Get live arrivals at a station through RailRadar")
+def get_station_live_data(
+    station_code: str,
+    hours: int = Query(default=2, alias="hrs", ge=2, le=8),
+):
+    if hours not in (2, 4, 8):
+        raise HTTPException(status_code=400, detail="hrs must be 2, 4, or 8.")
+    return get_station_live_board(station_code, hours)
+
+
+@router.get("/mcp/live/number/{train_number}", summary="Get live train status through Indian Railway MCP")
+def get_mcp_live_status(
+    train_number: str,
+    travel_date: Date | None = Query(default=None, alias="date"),
+):
+    """Proxy the MCP live-status tool through the Train Radar API."""
+    selected_date = (travel_date or Date.today()).isoformat()
+    try:
+        status_text = get_train_live_status(train_number, selected_date)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The railway MCP service is temporarily unavailable.",
+        ) from exc
+    return {
+        "trainNumber": train_number,
+        "date": selected_date,
+        "dataSource": "Indian Railways Live Info MCP",
+        "statusText": status_text,
+    }
 
 
 def _get_live_location_or_404(db: DbSession, service: TrainServiceDep, train_id: int) -> LiveLocation:
@@ -112,3 +148,9 @@ def get_eta(train_id: int, db: DbSession, service: TrainServiceDep):
         data_source=location.data_source,
         notice=build_eta_notice(location.is_demo),
     )
+@router.get(
+    "/live/number/{train_number}",
+    summary="Get RailRadar live data by train number",
+)
+def get_live_data_by_train_number(train_number: str):
+    return get_train_live_data(train_number)

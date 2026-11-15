@@ -24,10 +24,8 @@ DEMO_DATA_NOTICE = (
 
 DEFAULT_CORS_ORIGINS = (
     "http://localhost:3000,http://localhost:5500,http://localhost:8080,"
-    "http://127.0.0.1:3000,http://127.0.0.1:5500,http://127.0.0.1:8080,"
-    "https://gauravb-j14.github.io"
+    "http://127.0.0.1:3000,http://127.0.0.1:5500,http://127.0.0.1:8080"
 )
-
 
 _PLACEHOLDER_SECRET = "change-this-secret"
 
@@ -57,6 +55,15 @@ class Settings(BaseSettings):
 
     seed_demo_data: bool = True
 
+    # RailRadar API configuration
+    railradar_api_key: str | None = None
+    railradar_base_url: str = "https://api.railradar.in"
+    realtime_train_provider: str = "demo"
+    railway_mcp_url: str = "https://indian-railways-live-status.fastmcp.app/mcp"
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-3.6-flash"
+
+
     @field_validator("secret_key")
     @classmethod
     def replace_weak_secret(cls, value: str) -> str:
@@ -78,3 +85,4 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Create the settings once and reuse them."""
     return Settings()
+

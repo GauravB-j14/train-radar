@@ -5,6 +5,7 @@ Database models are never returned directly; they always pass through a schema.
 
 import re
 from datetime import datetime, time
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -157,3 +158,21 @@ class FavoriteResponse(ORMModel):
 class HealthResponse(BaseModel):
     status: str
     service: str
+
+
+# ---------------------------------------------------------------- railway Q&A
+class RailwayChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class RailwayQuestionRequest(BaseModel):
+    question: str = Field(min_length=2, max_length=500)
+    context_train_number: str | None = Field(default=None, max_length=20)
+    history: list[RailwayChatMessage] = Field(default_factory=list, max_length=10)
+
+
+class RailwayQuestionResponse(BaseModel):
+    answer: str
+    train_number: str | None = None
+    data_source: str = "Gemini AI with railway MCP data when needed"
