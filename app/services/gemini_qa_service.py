@@ -142,6 +142,6 @@ def answer_custom_question(
     except RuntimeError:
         raise
     except Exception as exc:
-        raise RuntimeError("Gemini or the railway data service is temporarily unavailable.") from exc
+        raise RuntimeError("Unavailable to answer right now. Please try again.") from exc
     raise RuntimeError("The assistant could not finish the lookup. Please try again.")
 

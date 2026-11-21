@@ -2325,7 +2325,7 @@ async function renderRailwayQA(app) {
     input.value = "";
     input.disabled = true;
     document.getElementById("qaSend").disabled = true;
-    const pending = addMessage("assistant", "Checking the railway data provider…");
+    const pending = addMessage("assistant", "Answering...");
     try {
       const result = await API.askRailwayQuestion(question, contextTrainNumber, historyForRequest);
       pending.textContent = result.answer || "Gemini returned no answer.";
