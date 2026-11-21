@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     realtime_train_provider: str = "demo"
     railway_mcp_url: str = "https://indian-railways-live-status.fastmcp.app/mcp"
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-3.6-flash"
+    gemini_model: str = "gemini-3.8-flash"
 
 
     @field_validator("secret_key")

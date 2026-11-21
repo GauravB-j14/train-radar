@@ -91,7 +91,7 @@ Never share or commit `.env`.
 | `SEED_DEMO_DATA` | Add demo data to an empty DB | `true` |
 | `RAILWAY_MCP_URL` | Indian Railway MCP Streamable HTTP endpoint | `https://indian-railways-live-status.fastmcp.app/mcp` |
 | `GEMINI_API_KEY` | Gemini key for custom AI Q&A | empty until configured |
-| `GEMINI_MODEL` | Gemini model used for Q&A | `gemini-3.6-flash` |
+| `GEMINI_MODEL` | Gemini model used for Q&A | `gemini-3.8-flash` |
 
 ## 9. Database setup
 There is nothing to do. On startup the server creates `train_radar.db`,
