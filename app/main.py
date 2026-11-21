@@ -2,11 +2,12 @@
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import API_V1_PREFIX, DEMO_DATA_NOTICE, get_settings
@@ -17,6 +18,8 @@ from app.seed.seed_data import seed_demo_data
 
 logger = logging.getLogger("train_radar")
 settings = get_settings()
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DASHBOARD_FILE = PROJECT_ROOT / "frontend" / "index.html"
 
 
 @asynccontextmanager
@@ -91,8 +94,11 @@ def health_check() -> HealthResponse:
     return HealthResponse(status="ok", service=settings.app_name)
 
 
-@app.get("/", tags=["Health"], summary="API information")
-def root() -> dict[str, str]:
+@app.get("/", include_in_schema=False)
+def root():
+    """Serve the dashboard at the Render service URL."""
+    if DASHBOARD_FILE.is_file():
+        return FileResponse(DASHBOARD_FILE, media_type="text/html")
     return {
         "service": settings.app_name,
         "docs": "/docs",
