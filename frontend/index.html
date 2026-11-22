@@ -227,6 +227,41 @@ table.tr-table tr:hover td{background:rgba(255,255,255,.02)}
 .journey-stop-end{background:var(--amber);border-color:var(--amber)}
 @media(max-width:800px){.journey-results-layout{grid-template-columns:1fr}.journey-map{height:380px}.journey-results{max-height:none}}
 @media(max-width:560px){.journey-form{grid-template-columns:1fr 1fr}.journey-swap{grid-column:1 / 2}.journey-form #journeySearch{grid-column:2 / 3;width:100%}.journey-planner{padding:.9rem}}
+
+/* Cleaner spacing and navigation across the dashboard */
+#app{max-width:1320px;padding:clamp(1rem,2.6vw,2rem) clamp(.8rem,2vw,1.5rem) 3rem}
+#app>h2{font-size:clamp(1.45rem,2vw,1.9rem);margin:0 0 1rem;line-height:1.25}
+.tr-navbar .wrap{max-width:1400px;gap:1rem;padding:.7rem 1.25rem}
+.tr-nav-links{gap:.3rem}
+.tr-nav-links a{font-size:.84rem;padding:.45rem .6rem;border:1px solid transparent;border-radius:7px;white-space:nowrap}
+.tr-nav-links a.active{background:var(--panel-2);border-color:var(--border);color:var(--amber)}
+.tr-panel,.tr-card,.tr-stat,.journey-results,.journey-candidate{border-radius:10px}
+.tr-stat{height:100%;padding:1rem 1.1rem}
+.tr-stat .n{font-size:clamp(1.25rem,2.5vw,1.7rem)}
+.tr-table-wrap{border:1px solid var(--border);border-radius:10px;background:var(--panel);overflow:auto}
+table.tr-table{min-width:920px;font-size:.9rem}
+table.tr-table th{padding:.8rem .85rem;white-space:nowrap}
+table.tr-table td{padding:.8rem .85rem;line-height:1.4}
+table.tr-table tbody tr:last-child td{border-bottom:0}
+table.tr-table details summary{cursor:pointer;white-space:nowrap}
+table.tr-table details .tr-panel{line-height:1.65;white-space:normal}
+.form-control,.form-select{border-radius:7px}
+#replayMap,#hero-map,#stations-map,#train-map{border-radius:10px;overflow:hidden}
+.tr-demo-badge{border-radius:999px;padding:.35rem .8rem}
+.journey-form{gap:1rem}
+.journey-map{border-radius:10px}
+@media(max-width:1000px){
+  .tr-nav-links{display:none;flex-direction:column;align-items:stretch;width:100%;background:var(--panel);position:absolute;top:100%;left:0;padding:.75rem 1rem;border:1px solid var(--border);border-radius:0 0 10px 10px;box-shadow:0 12px 24px rgba(0,0,0,.28)}
+  .tr-nav-links.open{display:flex}
+  #navbar-toggle{display:inline-flex}
+  .tr-navbar .wrap{flex-wrap:wrap}
+}
+@media(max-width:560px){
+  #app{padding:1rem .7rem 2rem}
+  .tr-hero{gap:1.25rem;padding-top:.6rem}
+  .tr-hero h1{font-size:2rem}
+  .tr-stat .l{font-size:.68rem}
+}
 </style>
 
 </head>
