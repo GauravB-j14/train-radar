@@ -180,3 +180,8 @@ The dashboard planner searches for direct routes between stations in the local
 Mumbai demo dataset and draws the selected route through its ordered station
 coordinates. It is sample route data; the map line is an approximate station path,
 not live track geometry or a real-time Mumbai-to-Surat timetable.
+
+## Mumbai suburban replay dataset
+
+data/rail_database.db contains 186,481 simulated train-position samples for 2026-11-21 across Western, Central, Harbour, and Trans-Harbour lines. This is generated demo/replay data, not live GPS. Regenerate it with python scripts/generate_railradar_db.py.
+
