@@ -1367,6 +1367,45 @@ async function renderTrains(app, queryParams) {
 
 }
 
+async function renderReplayTrains(app, queryParams) {
+  const initialQ = queryParams.get("q") || "";
+  app.innerHTML = `
+    <h2><i class="fa-solid fa-train"></i> Mumbai Local Train Replay</h2>
+    <p class="alert alert-warning py-2">Simulated service positions for November 21, 2026. This list is not live train data.</p>
+    <div class="row g-2 my-2">
+      <div class="col-12 col-md-6"><input id="replayTrainSearch" class="form-control" placeholder="Search train, line, or route…" value="${UI.escapeHTML(initialQ)}"></div>
+      <div class="col-12 col-md-4"><select id="replayTrainLine" class="form-select"><option value="">All lines</option></select></div>
+      <div class="col-12 col-md-2"><a href="#/replay" class="btn btn-tr w-100">Open Replay Map</a></div>
+    </div>
+    <div class="small text-muted mb-2">Showing train positions at 12:00. Use Train Replay to change the time.</div>
+    <div id="replayTrainRows">${UI.loading("Loading replay trains…")}</div>`;
+
+  const [summary, snapshot] = await Promise.all([
+    API.getReplaySummary(), API.getReplayPositions("2026-11-21T12:00:00", null)
+  ]);
+  const lineSelect = document.getElementById("replayTrainLine");
+  lineSelect.innerHTML += summary.lines.map(line => '<option value="' + UI.escapeHTML(line.code) + '">' + UI.escapeHTML(line.name) + '</option>').join("");
+  const search = document.getElementById("replayTrainSearch");
+  const rows = document.getElementById("replayTrainRows");
+  function draw() {
+    const query = search.value.trim().toLowerCase();
+    const line = lineSelect.value;
+    const items = (snapshot.items || []).filter(item =>
+      (!line || item.line_code === line) &&
+      (!query || [item.train_no, item.line_name, item.origin, item.destination, item.service_type].join(" ").toLowerCase().includes(query))
+    );
+    if (!items.length) { rows.innerHTML = UI.empty("No replay trains match that search at 12:00."); return; }
+    rows.innerHTML = '<div class="tr-table-wrap"><table class="tr-table"><thead><tr><th>Train</th><th>Line</th><th>Type</th><th>Route</th><th>Direction</th><th>Speed</th><th></th></tr></thead><tbody>' +
+      items.map(item => '<tr><td class="tr-mono">' + UI.escapeHTML(item.train_no) + '</td><td>' + UI.escapeHTML(item.line_name) +
+      '</td><td>' + UI.escapeHTML(item.service_type) + '</td><td>' + UI.escapeHTML(item.origin) + ' → ' + UI.escapeHTML(item.destination) +
+      '</td><td>' + UI.escapeHTML(item.direction) + '</td><td>' + UI.escapeHTML(String(item.speed_kmh)) + ' km/h</td><td><a class="btn tr-btn-ghost btn-sm" href="#/replay?line=' + encodeURIComponent(item.line_code) + '&time=720">View replay</a></td></tr>').join("") +
+      '</tbody></table></div><p class="small text-muted mt-2">' + items.length + ' simulated trains · ' + UI.escapeHTML(snapshot.items[0].ts_local) + '</p>';
+  }
+  search.addEventListener("input", draw);
+  lineSelect.addEventListener("change", draw);
+  draw();
+}
+
 function applyTrainFilters() {
 
   const type = document.getElementById("trainsTypeFilter").value;
@@ -2294,6 +2333,9 @@ async function renderJourneyPlanner(app) {
 }
 
 async function renderReplay(app) {
+  const replayParams = new URLSearchParams(location.hash.split("?")[1] || "");
+  const initialMinute = Math.max(0, Math.min(1439, Number(replayParams.get("time") || 720)));
+  const initialLine = replayParams.get("line") || "";
   app.innerHTML = `
     <section class="tr-card" style="padding:1.25rem">
       <h2><i class="fa-solid fa-clock-rotate-left"></i> Mumbai Train Replay</h2>
@@ -2314,9 +2356,11 @@ async function renderReplay(app) {
   lineSelect.innerHTML = '<option value="">All lines</option>' + summary.lines.map(line =>
     '<option value="' + UI.escapeHTML(line.code) + '">' + UI.escapeHTML(line.name) + '</option>'
   ).join("");
+  if (summary.lines.some(line => line.code === initialLine)) lineSelect.value = initialLine;
   const mapId = "replayMap";
   MapModule.create(mapId, [19.0760, 72.8777], 10);
   const slider = document.getElementById("replayTime");
+  slider.value = initialMinute;
   const clock = document.getElementById("replayClock");
   const count = document.getElementById("replayCount");
   const notice = document.getElementById("replayNotice");
@@ -2525,7 +2569,7 @@ async function router() {
 
       case "/dashboard": await renderDashboard(app); break;
 
-      case "/trains": await renderTrains(app, params); break;
+      case "/trains": await renderReplayTrains(app, params); break;
 
       case "/train-details": await renderTrainDetails(app, params); break;
 
