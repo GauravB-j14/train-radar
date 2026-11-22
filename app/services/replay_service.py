@@ -38,7 +38,7 @@ def get_replay_positions(at: datetime, line_code: str | None = None):
     query = """
         WITH nearby AS (
           SELECT t.trip_id, t.train_no, t.line_code, l.name AS line_name,
-                 t.service_type, t.origin, t.destination, t.direction,
+                 t.service_type, t.origin, t.destination, t.direction, t.scheduled_departure,
                  p.ts_local, p.latitude, p.longitude, p.speed_kmh, p.heading_deg,
                  ROW_NUMBER() OVER (
                    PARTITION BY t.trip_id ORDER BY ABS(p.ts_unix - ?)
@@ -50,7 +50,7 @@ def get_replay_positions(at: datetime, line_code: str | None = None):
             AND (? IS NULL OR t.line_code = ?)
         )
         SELECT trip_id, train_no, line_code, line_name, service_type,
-               origin, destination, direction, ts_local, latitude, longitude,
+               origin, destination, direction, scheduled_departure, ts_local, latitude, longitude,
                speed_kmh, heading_deg
         FROM nearby WHERE rn = 1 ORDER BY line_code, train_no
     """

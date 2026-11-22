@@ -1371,7 +1371,7 @@ async function renderReplayTrains(app, queryParams) {
   const initialQ = queryParams.get("q") || "";
   app.innerHTML = `
     <h2><i class="fa-solid fa-train"></i> Mumbai Local Train Replay</h2>
-    <p class="alert alert-warning py-2">Simulated service positions for November 21, 2026. This list is not live train data.</p>
+    <p class="text-muted">Browse replay services and their recorded details. Use Train Replay to choose another time.</p>
     <div class="row g-2 my-2">
       <div class="col-12 col-md-6"><input id="replayTrainSearch" class="form-control" placeholder="Search train, line, or route…" value="${UI.escapeHTML(initialQ)}"></div>
       <div class="col-12 col-md-4"><select id="replayTrainLine" class="form-select"><option value="">All lines</option></select></div>
@@ -1398,7 +1398,10 @@ async function renderReplayTrains(app, queryParams) {
     rows.innerHTML = '<div class="tr-table-wrap"><table class="tr-table"><thead><tr><th>Train</th><th>Line</th><th>Type</th><th>Route</th><th>Direction</th><th>Speed</th><th></th></tr></thead><tbody>' +
       items.map(item => '<tr><td class="tr-mono">' + UI.escapeHTML(item.train_no) + '</td><td>' + UI.escapeHTML(item.line_name) +
       '</td><td>' + UI.escapeHTML(item.service_type) + '</td><td>' + UI.escapeHTML(item.origin) + ' → ' + UI.escapeHTML(item.destination) +
-      '</td><td>' + UI.escapeHTML(item.direction) + '</td><td>' + UI.escapeHTML(String(item.speed_kmh)) + ' km/h</td><td><a class="btn tr-btn-ghost btn-sm" href="#/replay?line=' + encodeURIComponent(item.line_code) + '&time=720">View replay</a></td></tr>').join("") +
+      '</td><td>' + UI.escapeHTML(item.direction) + '</td><td>' + UI.escapeHTML(String(item.speed_kmh)) + ' km/h</td><td><details><summary class="btn tr-btn-ghost btn-sm">Train info</summary><div class="tr-panel p-2 mt-1" style="min-width:220px"><div><strong>Trip:</strong> ' + UI.escapeHTML(String(item.trip_id)) +
+      '</div><div><strong>Departure:</strong> ' + UI.escapeHTML(item.scheduled_departure) + '</div><div><strong>Position time:</strong> ' + UI.escapeHTML(item.ts_local) +
+      '</div><div><strong>Coordinates:</strong> ' + UI.escapeHTML(String(item.latitude)) + ', ' + UI.escapeHTML(String(item.longitude)) +
+      '</div><div><strong>Heading:</strong> ' + UI.escapeHTML(String(item.heading_deg)) + '°</div></div></details></td></tr>').join("") +
       '</tbody></table></div><p class="small text-muted mt-2">' + items.length + ' simulated trains · ' + UI.escapeHTML(snapshot.items[0].ts_local) + '</p>';
   }
   search.addEventListener("input", draw);
