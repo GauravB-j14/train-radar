@@ -1401,7 +1401,7 @@ async function renderReplayTrains(app, queryParams) {
       '</td><td>' + UI.escapeHTML(item.direction) + '</td><td>' + UI.escapeHTML(String(item.speed_kmh)) + ' km/h</td><td><details><summary class="btn tr-btn-ghost btn-sm">Train info</summary><div class="tr-panel p-2 mt-1" style="min-width:220px"><div><strong>Trip:</strong> ' + UI.escapeHTML(String(item.trip_id)) +
       '</div><div><strong>Departure:</strong> ' + UI.escapeHTML(item.scheduled_departure) + '</div><div><strong>Position time:</strong> ' + UI.escapeHTML(item.ts_local) +
       '</div><div><strong>Coordinates:</strong> ' + UI.escapeHTML(String(item.latitude)) + ', ' + UI.escapeHTML(String(item.longitude)) +
-      '</div><div><strong>Heading:</strong> ' + UI.escapeHTML(String(item.heading_deg)) + '°</div></div></details></td></tr>').join("") +
+      '</div><div><strong>Heading:</strong> ' + UI.escapeHTML(String(item.heading_deg)) + '°</div><a class="btn btn-tr btn-sm mt-2" href="#/replay?line=' + encodeURIComponent(item.line_code) + '&time=720&trip=' + encodeURIComponent(item.trip_id) + '">Show on map</a></div></details></td></tr>').join("") +
       '</tbody></table></div><p class="small text-muted mt-2">' + items.length + ' simulated trains · ' + UI.escapeHTML(snapshot.items[0].ts_local) + '</p>';
   }
   search.addEventListener("input", draw);
@@ -2377,15 +2377,19 @@ async function renderReplay(app) {
     notice.textContent = "Loading simulated positions…";
     try {
       const data = await API.getReplayPositions("2026-11-21T" + hh + ":" + mm + ":00", lineSelect.value || null);
+      const visibleItems = replayParams.get("trip")
+        ? (data.items || []).filter(item => String(item.trip_id) === replayParams.get("trip"))
+        : (data.items || []);
       MapModule.clearMarkers(mapId);
-      (data.items || []).forEach(item => MapModule.upsertMarker(
+      visibleItems.forEach(item => MapModule.upsertMarker(
         mapId, "trip-" + item.trip_id, item.latitude, item.longitude,
         "<strong>" + UI.escapeHTML(item.line_name) + " " + UI.escapeHTML(item.train_no) + "</strong><br>" +
         UI.escapeHTML(item.service_type) + " · " + UI.escapeHTML(item.direction) + "<br>" +
         UI.escapeHTML(item.origin) + " → " + UI.escapeHTML(item.destination) + "<br>" +
         UI.escapeHTML(String(item.speed_kmh)) + " km/h · " + UI.escapeHTML(item.ts_local), MapModule.trainIcon
       ));
-      count.textContent = (data.items || []).length + " trains at this time";
+      count.textContent = replayParams.get("trip") ? (visibleItems.length ? "Selected train" : "No position at this time") : visibleItems.length + " trains at this time";
+      if (replayParams.get("trip") && visibleItems.length) MapModule.panTo(mapId, visibleItems[0].latitude, visibleItems[0].longitude, 14);
       notice.textContent = "Simulated replay data · 21 Nov 2026 · " + summary.position_count.toLocaleString() + " recorded positions.";
     } catch (err) {
       notice.textContent = UI.errorMessage(err);
