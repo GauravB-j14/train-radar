@@ -387,6 +387,10 @@ const API = {
 
   getStations: () => apiRequest("GET", "/stations"),
 
+  getReplaySummary: () => apiRequest("GET", "/replay/summary"),
+
+  getReplayPositions: (at, line) => apiRequest("GET", "/replay/positions", { params: line ? { at, line } : { at } }),
+
   getStation: (id) => apiRequest("GET", "/stations/" + id),
 
   getStationByCode: (code) => apiRequest("GET", "/stations/code/" + encodeURIComponent(code)),
@@ -692,7 +696,14 @@ const MapModule = (() => {
 
   }
 
-  return { create, destroy, destroyAll, upsertMarker, panTo, drawRoute, trainIcon, stationIcon };
+  function clearMarkers(containerId) {
+    const inst = instances[containerId];
+    if (!inst) return;
+    Object.values(inst.markers).forEach(marker => inst.map.removeLayer(marker));
+    inst.markers = {};
+  }
+
+  return { create, destroy, destroyAll, upsertMarker, clearMarkers, panTo, drawRoute, trainIcon, stationIcon };
 
 })();
 
@@ -719,6 +730,7 @@ function renderNavbar() {
     { href: "#/dashboard", label: "Dashboard", show: loggedIn },
 
     { href: "#/trains", label: "Trains", show: true },
+    { href: "#/replay", label: "Train Replay", show: true },
     { href: "#/journey-planner", label: "Plan a Journey", show: true },
 
     { href: "#/stations", label: "Stations", show: true },
@@ -858,13 +870,15 @@ async function renderLanding(app) {
 
   });
 
-  const inst = MapModule.create("hero-map", [19.0760, 72.8777], 11);
-
-  L.marker([18.9398, 72.8355], { icon: MapModule.trainIcon }).addTo(inst.map).bindPopup("CSMT — demo preview");
-
-  L.marker([19.0176, 72.8562], { icon: MapModule.stationIcon }).addTo(inst.map).bindPopup("Dadar");
-
-  L.marker([19.2183, 72.9781], { icon: MapModule.stationIcon }).addTo(inst.map).bindPopup("Thane");
+  MapModule.create("hero-map", [19.0760, 72.8777], 11);
+  API.getReplayPositions("2026-11-21T12:00:00", null).then(data => {
+    MapModule.clearMarkers("hero-map");
+    (data.items || []).forEach(item => MapModule.upsertMarker(
+      "hero-map", "replay-" + item.trip_id, item.latitude, item.longitude,
+      "<strong>" + UI.escapeHTML(item.line_name) + " " + UI.escapeHTML(item.train_no) + "</strong><br>Simulated replay · " + UI.escapeHTML(item.ts_local),
+      MapModule.trainIcon
+    ));
+  }).catch(() => {});
 
 }
 
@@ -1098,9 +1112,9 @@ async function renderDashboard(app) {
 
     <div class="row g-3 my-2">
 
-      <div class="col-6 col-md-3"><div class="tr-stat"><div class="n" id="statTrains">—</div><div class="l">Trains</div></div></div>
+      <div class="col-6 col-md-3"><div class="tr-stat"><div class="n" id="statTrains">—</div><div class="l">Replay trips</div></div></div>
 
-      <div class="col-6 col-md-3"><div class="tr-stat"><div class="n" id="statStations">—</div><div class="l">Stations</div></div></div>
+      <div class="col-6 col-md-3"><div class="tr-stat"><div class="n" id="statStations">—</div><div class="l">Replay stations</div></div></div>
 
       <div class="col-6 col-md-3"><div class="tr-stat"><div class="n" id="statFavorites">—</div><div class="l">Favorites</div></div></div>
 
@@ -1136,11 +1150,9 @@ async function renderDashboard(app) {
 
   try {
 
-    const [trains, stations] = await Promise.all([API.getTrains(), API.getStations()]);
-
-    document.getElementById("statTrains").textContent = Array.isArray(trains) ? trains.length : (trains.total ?? "—");
-
-    document.getElementById("statStations").textContent = Array.isArray(stations) ? stations.length : (stations.total ?? "—");
+    const replay = await API.getReplaySummary();
+    document.getElementById("statTrains").textContent = replay.trip_count ?? "—";
+    document.getElementById("statStations").textContent = replay.station_count ?? "—";
 
   } catch (err) { /* stats are best-effort */ }
 
@@ -2281,6 +2293,74 @@ async function renderJourneyPlanner(app) {
   });
 }
 
+async function renderReplay(app) {
+  app.innerHTML = `
+    <section class="tr-card" style="padding:1.25rem">
+      <h2><i class="fa-solid fa-clock-rotate-left"></i> Mumbai Train Replay</h2>
+      <p class="alert alert-warning py-2">Simulated historical positions for November 21, 2026. This is replay data, not live train tracking.</p>
+      <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+        <label>Line <select id="replayLine" class="form-select d-inline-block" style="width:auto"></select></label>
+        <label>Time <input id="replayTime" type="range" min="0" max="1439" value="720" step="1" style="width:min(55vw,420px)"></label>
+        <strong id="replayClock" class="tr-mono">12:00</strong>
+        <button id="replayPlay" class="btn btn-tr btn-sm" type="button"><i class="fa-solid fa-play"></i> Play</button>
+        <span id="replayCount" class="small text-muted"></span>
+      </div>
+      <div id="replayMap" style="height:520px;border-radius:8px;border:1px solid var(--border)"></div>
+      <p id="replayNotice" class="small text-muted mt-2">Loading replay data…</p>
+    </section>`;
+
+  const summary = await API.getReplaySummary();
+  const lineSelect = document.getElementById("replayLine");
+  lineSelect.innerHTML = '<option value="">All lines</option>' + summary.lines.map(line =>
+    '<option value="' + UI.escapeHTML(line.code) + '">' + UI.escapeHTML(line.name) + '</option>'
+  ).join("");
+  const mapId = "replayMap";
+  MapModule.create(mapId, [19.0760, 72.8777], 10);
+  const slider = document.getElementById("replayTime");
+  const clock = document.getElementById("replayClock");
+  const count = document.getElementById("replayCount");
+  const notice = document.getElementById("replayNotice");
+  let timer = null;
+
+  async function refresh() {
+    const minute = Number(slider.value);
+    const hh = String(Math.floor(minute / 60)).padStart(2, "0");
+    const mm = String(minute % 60).padStart(2, "0");
+    clock.textContent = hh + ":" + mm;
+    notice.textContent = "Loading simulated positions…";
+    try {
+      const data = await API.getReplayPositions("2026-11-21T" + hh + ":" + mm + ":00", lineSelect.value || null);
+      MapModule.clearMarkers(mapId);
+      (data.items || []).forEach(item => MapModule.upsertMarker(
+        mapId, "trip-" + item.trip_id, item.latitude, item.longitude,
+        "<strong>" + UI.escapeHTML(item.line_name) + " " + UI.escapeHTML(item.train_no) + "</strong><br>" +
+        UI.escapeHTML(item.service_type) + " · " + UI.escapeHTML(item.direction) + "<br>" +
+        UI.escapeHTML(item.origin) + " → " + UI.escapeHTML(item.destination) + "<br>" +
+        UI.escapeHTML(String(item.speed_kmh)) + " km/h · " + UI.escapeHTML(item.ts_local), MapModule.trainIcon
+      ));
+      count.textContent = (data.items || []).length + " trains at this time";
+      notice.textContent = "Simulated replay data · 21 Nov 2026 · " + summary.position_count.toLocaleString() + " recorded positions.";
+    } catch (err) {
+      notice.textContent = UI.errorMessage(err);
+    }
+  }
+  slider.addEventListener("input", refresh);
+  lineSelect.addEventListener("change", refresh);
+  document.getElementById("replayPlay").addEventListener("click", event => {
+    if (timer) {
+      clearInterval(timer); timer = null;
+      event.currentTarget.innerHTML = '<i class="fa-solid fa-play"></i> Play';
+      return;
+    }
+    event.currentTarget.innerHTML = '<i class="fa-solid fa-pause"></i> Pause';
+    timer = setInterval(() => {
+      slider.value = (Number(slider.value) + 1) % 1440;
+      refresh();
+    }, 1500);
+  });
+  await refresh();
+}
+
 async function renderRailwayQA(app) {
   let contextTrainNumber = new URLSearchParams(location.hash.split("?")[1] || "").get("number");
   const conversationHistory = [];
@@ -2452,6 +2532,7 @@ async function router() {
       case "/stations": await renderStations(app); break;
 
       case "/journey-planner": await renderJourneyPlanner(app); break;
+      case "/replay": await renderReplay(app); break;
 
       case "/ask": await renderRailwayQA(app); break;
 

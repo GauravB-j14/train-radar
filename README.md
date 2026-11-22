@@ -183,5 +183,5 @@ not live track geometry or a real-time Mumbai-to-Surat timetable.
 
 ## Mumbai suburban replay dataset
 
-data/rail_database.db contains 186,481 simulated train-position samples for 2026-11-21 across Western, Central, Harbour, and Trans-Harbour lines. This is generated demo/replay data, not live GPS. Regenerate it with python scripts/generate_railradar_db.py.
+data/rail_database.db contains 186,481 simulated train-position samples for 2026-11-21 across Western, Central, Harbour, and Trans-Harbour lines. Open **Train Replay** on the dashboard to select a line and time and see the simulated positions on the map. The dashboard preview map and its train/station counts now use this replay dataset. This is generated demo/replay data, not live GPS. Regenerate it with `python scripts/generate_railradar_db.py`.
 

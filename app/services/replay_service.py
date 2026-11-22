@@ -1,0 +1,66 @@
+"""Read-only access to the bundled simulated Mumbai train replay dataset."""
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import sqlite3
+
+DB_PATH = Path(__file__).resolve().parents[2] / "data" / "rail_database.db"
+IST = timezone(timedelta(hours=5, minutes=30))
+REPLAY_DAY = "2026-11-21"
+
+
+def _connect():
+    return sqlite3.connect(f"file:{DB_PATH.as_posix()}?mode=ro", uri=True)
+
+
+def get_replay_summary():
+    with _connect() as db:
+        lines = [
+            {"code": row[0], "name": row[1]}
+            for row in db.execute("SELECT line_code, name FROM lines ORDER BY line_code")
+        ]
+        trip_count = db.execute("SELECT COUNT(*) FROM trips").fetchone()[0]
+        station_count = db.execute("SELECT COUNT(*) FROM stations").fetchone()[0]
+        position_count = db.execute("SELECT COUNT(*) FROM train_positions").fetchone()[0]
+    return {
+        "date": REPLAY_DAY,
+        "timezone": "Asia/Kolkata",
+        "lines": lines,
+        "trip_count": trip_count,
+        "station_count": station_count,
+        "position_count": position_count,
+        "is_simulated": True,
+        "notice": "Simulated replay data. These are not live train locations.",
+    }
+
+
+def get_replay_positions(at: datetime, line_code: str | None = None):
+    target = at.replace(tzinfo=at.tzinfo or IST).timestamp()
+    query = """
+        WITH nearby AS (
+          SELECT t.trip_id, t.train_no, t.line_code, l.name AS line_name,
+                 t.service_type, t.origin, t.destination, t.direction,
+                 p.ts_local, p.latitude, p.longitude, p.speed_kmh, p.heading_deg,
+                 ROW_NUMBER() OVER (
+                   PARTITION BY t.trip_id ORDER BY ABS(p.ts_unix - ?)
+                 ) AS rn
+          FROM train_positions p
+          JOIN trips t ON t.trip_id = p.trip_id
+          JOIN lines l ON l.line_code = t.line_code
+          WHERE p.ts_unix BETWEEN ? AND ?
+            AND (? IS NULL OR t.line_code = ?)
+        )
+        SELECT trip_id, train_no, line_code, line_name, service_type,
+               origin, destination, direction, ts_local, latitude, longitude,
+               speed_kmh, heading_deg
+        FROM nearby WHERE rn = 1 ORDER BY line_code, train_no
+    """
+    with _connect() as db:
+        db.row_factory = sqlite3.Row
+        rows = db.execute(query, (target, target - 20, target + 20, line_code, line_code)).fetchall()
+    return {
+        "at": at.isoformat(),
+        "line": line_code,
+        "is_simulated": True,
+        "notice": "Simulated replay data. These are not live train locations.",
+        "items": [dict(row) for row in rows],
+    }

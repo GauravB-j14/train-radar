@@ -8,12 +8,13 @@ physical motion model (accel / cruise / brake / dwell) along real station
 coordinates (approximate, ~100-300 m). Re-run with other DATE / PING_SEC.
 """
 import bisect, math, random, sqlite3, datetime as dt
+from pathlib import Path
 
 random.seed(42)
 DATE = dt.date(2026, 11, 21)
 PING_SEC = 20
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
-DB = str(__import__("pathlib").Path(__file__).resolve().parents[1] / "data" / "rail_database.db")
+DB = str(Path(__file__).resolve().parents[1] / "data" / "rail_database.db")
 
 ST = {  # name: (lat, lon)
  "Churchgate": (18.9322, 72.8264), "Marine Lines": (18.9439, 72.8228),
