@@ -765,23 +765,7 @@ function renderNavbar() {
   const current = (location.hash || "#/").split("?")[0];
 
   const links = [
-
-    { href: "#/", label: "Home", show: true },
-
-    { href: "#/dashboard", label: "Dashboard", show: loggedIn },
-
-    { href: "#/trains", label: "Trains", show: true },
-    { href: "#/replay", label: "Train Replay", show: true },
-    { href: "#/journey-planner", label: "Plan a Journey", show: true },
-
-    { href: "#/stations", label: "Stations", show: true },
-
     { href: "#/ask", label: "Ask Railways", show: true },
-
-    { href: "#/favorites", label: "Favorites", show: loggedIn },
-
-    { href: "#/profile", label: "Profile", show: loggedIn },
-
   ];
 
   let html = links.filter(l => l.show).map(l =>
@@ -799,8 +783,6 @@ function renderNavbar() {
   } else {
 
     html += '<a href="#/login" class="btn tr-btn-ghost btn-sm">Login</a>';
-
-    html += '<a href="#/register" class="btn btn-tr btn-sm">Register</a>';
 
   }
 
