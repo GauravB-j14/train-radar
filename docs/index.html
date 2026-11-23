@@ -2216,7 +2216,7 @@ async function renderJourneyPlanner(app) {
       <div id="journeyNotice" class="small text-muted mt-2" aria-live="polite"></div>
       <div class="journey-results-layout mt-3">
         <div id="journeyMap" class="journey-map tr-map-placeholder">Choose two stations to see the route map.</div>
-        <div id="journeyResults" class="journey-results"><div class="text-muted">Choose your stations to find a direct route.</div></div>
+        <div id="journeyResults" class="journey-results"><div class="text-muted">Choose your stations to find direct and connecting routes.</div></div>
       </div>
     </section>`;
   const originSelect = document.getElementById("journeyOrigin");
@@ -2290,21 +2290,24 @@ async function renderJourneyPlanner(app) {
     return key.replace(/junction|jn$/, "");
   }
 
-  function showRoute(train, stops) {
+  function showRoute(choice) {
+    const legs = choice.legs;
+    const allStops = legs.flatMap((leg, index) => index ? leg.stops.slice(1) : leg.stops);
     const mapEl = document.getElementById(mapId);
     mapEl.classList.remove("tr-map-placeholder");
     MapModule.create(mapId, [19.0760, 72.8777], 11);
-    MapModule.drawRoute(mapId, stops.map(stop => [Number(stop.latitude), Number(stop.longitude)]));
-    stops.forEach((stop, index) => {
-      const label = index === 0 ? "Start" : index === stops.length - 1 ? "Destination" : "Stop " + index;
+    MapModule.drawRoute(mapId, allStops.map(stop => [Number(stop.latitude), Number(stop.longitude)]));
+    allStops.forEach((stop, index) => {
+      const label = index === 0 ? "Start" : index === allStops.length - 1 ? "Destination" : "Stop " + index;
       const popup = "<strong>" + UI.escapeHTML(label) + "</strong><br>" + UI.escapeHTML(stop.station_name) + " (" + UI.escapeHTML(stop.station_code) + ")";
       MapModule.upsertMarker(mapId, "stop-" + index, stop.latitude, stop.longitude, popup, MapModule.stationIcon);
     });
-    document.getElementById("journeyRouteTitle").textContent = train.train_name + " · " + stops[0].station_name + " to " + stops[stops.length - 1].station_name;
-    document.getElementById("journeyStopList").innerHTML = stops.map((stop, index) =>
-      '<li class="journey-stop"><span class="journey-stop-dot ' + (index === 0 || index === stops.length - 1 ? "journey-stop-end" : "") +
-      '"></span><span>' + UI.escapeHTML(stop.station_name) + '</span></li>'
-    ).join("");
+    document.getElementById("journeyRouteTitle").textContent = legs.map(leg => leg.train.train_name).join(" → ") + " · " + allStops[0].station_name + " to " + allStops[allStops.length - 1].station_name;
+    document.getElementById("journeyStopList").innerHTML = legs.map((leg, legIndex) =>
+      '<li class="journey-stop"><span class="journey-stop-dot"></span><span><strong>Leg ' + (legIndex + 1) + ': ' + UI.escapeHTML(leg.train.train_name) + '</strong><br>' +
+      UI.escapeHTML(leg.stops[0].station_name) + ' → ' + UI.escapeHTML(leg.stops[leg.stops.length - 1].station_name) +
+      (legIndex < legs.length - 1 ? '<br><small>Change trains at ' + UI.escapeHTML(leg.stops[leg.stops.length - 1].station_name) + '</small>' : '') + '</span></li>'
+    ).join("") + '<li class="journey-stop"><span class="journey-stop-dot journey-stop-end"></span><span>Arrive at ' + UI.escapeHTML(allStops[allStops.length - 1].station_name) + '</span></li>';
   }
 
   function clearResults(message) {
@@ -2334,32 +2337,76 @@ async function renderJourneyPlanner(app) {
     directRoutes.forEach(train => {
       const from = train.stops.findIndex(stop => routeStationKey(stop.station_name) === originName);
       const to = train.stops.findIndex(stop => routeStationKey(stop.station_name) === destinationName);
-      if (from >= 0 && to > from) candidates.push({ train, stops: train.stops.slice(from, to + 1) });
+      if (from >= 0 && to > from) candidates.push({ legs: [{ train, stops: train.stops.slice(from, to + 1) }] });
     });
-    candidates.sort((a, b) => Number(!!a.train.is_sample_corridor) - Number(!!b.train.is_sample_corridor) || a.stops.length - b.stops.length);
-    if (!candidates.length) {
-      clearResults("No direct sample route for this pair. Try stations on the same suburban line, such as Thane to Dombivli or Andheri to Borivali.");
+    // Search the sample route network for journeys with up to two train changes.
+    // Each route direction is treated as one service, and the next leg must start
+    // at the station where the previous leg ended.
+    {
+      const queue = [{ at: originName, legs: [], usedRoutes: new Set(), visited: new Set([originName]) }];
+      const found = [];
+      let explored = 0;
+      while (queue.length && found.length < 30 && explored < 600) {
+        explored++;
+        const state = queue.shift();
+        if (state.legs.length >= 3) continue;
+        directRoutes.forEach((train, routeIndex) => {
+          if (state.usedRoutes.has(routeIndex)) return;
+          train.stops.forEach((startStop, startIndex) => {
+            if (routeStationKey(startStop.station_name) !== state.at) return;
+            for (let endIndex = startIndex + 1; endIndex < train.stops.length; endIndex++) {
+              const endStop = train.stops[endIndex];
+              const endKey = routeStationKey(endStop.station_name);
+              if (state.visited.has(endKey) && endKey !== destinationName) continue;
+              const leg = { train, stops: train.stops.slice(startIndex, endIndex + 1) };
+              const legs = [...state.legs, leg];
+              if (endKey === destinationName) {
+                if (legs.length > 1) found.push({ legs });
+                continue;
+              }
+              if (legs.length < 3) {
+                queue.push({ at: endKey, legs, usedRoutes: new Set([...state.usedRoutes, routeIndex]), visited: new Set([...state.visited, endKey]) });
+              }
+            }
+          });
+        });
+      }
+      candidates.push(...found);
+    }
+    const seenItineraries = new Set();
+    const uniqueCandidates = candidates.filter(item => {
+      const signature = item.legs.map(leg => leg.train.train_name + ':' + routeStationKey(leg.stops[0].station_name) + ':' + routeStationKey(leg.stops[leg.stops.length - 1].station_name)).join('|');
+      if (seenItineraries.has(signature)) return false;
+      seenItineraries.add(signature);
+      return true;
+    });
+    uniqueCandidates.sort((a, b) => a.legs.length - b.legs.length || a.legs.reduce((n, leg) => n + leg.stops.length, 0) - b.legs.reduce((n, leg) => n + leg.stops.length, 0));
+    const shownCandidates = uniqueCandidates.slice(0, 12);
+    if (!shownCandidates.length) {
+      clearResults("No sample route found for this pair. Try nearby stations on the Mumbai suburban network.");
       return;
     }
 
-    results.innerHTML = '<h5 class="mb-1">Direct routes</h5><p class="small text-muted">Select a train to see its route.</p>' +
-      '<div class="journey-candidate-list">' + candidates.map((item, index) =>
+    results.innerHTML = '<h5 class="mb-1">Journey options</h5><p class="small text-muted">Direct and connecting sample routes. Choose one to view its path and transfer stations.</p>' +
+      '<div class="journey-candidate-list">' + shownCandidates.map((item, index) =>
         '<button type="button" class="journey-candidate" data-route-index="' + index + '">' +
-        '<strong>' + UI.escapeHTML(item.train.train_name) + '</strong><span>' + item.stops.length + ' stations · ' +
-        UI.escapeHTML(item.train.train_type || "Train") + '</span></button>'
+        '<strong>' + (item.legs.length === 1 ? UI.escapeHTML(item.legs[0].train.train_name) : item.legs.length + ' trains · ' + item.legs.map(leg => UI.escapeHTML(leg.train.train_name)).join(' → ')) + '</strong><span>' +
+        (item.legs.length === 1 ? 'Direct · ' : (item.legs.length - 1) + ' change' + (item.legs.length > 2 ? 's' : '') + ' · ') +
+        item.legs.reduce((n, leg) => n + leg.stops.length - 1, 0) + ' stops · ' +
+        (item.legs.length > 1 ? 'Change at ' + item.legs.slice(0, -1).map(leg => UI.escapeHTML(leg.stops[leg.stops.length - 1].station_name)).join(', ') : UI.escapeHTML(item.legs[0].train.train_type || 'Train')) + '</span></button>'
       ).join("") + '</div><div class="journey-selected-route"><h6 id="journeyRouteTitle"></h6><ol id="journeyStopList" class="journey-stop-list"></ol></div>';
 
     results.querySelectorAll("[data-route-index]").forEach(button => {
       button.addEventListener("click", () => {
         results.querySelectorAll("[data-route-index]").forEach(item => item.classList.remove("selected"));
         button.classList.add("selected");
-        const choice = candidates[Number(button.dataset.routeIndex)];
-        showRoute(choice.train, choice.stops);
+        const choice = shownCandidates[Number(button.dataset.routeIndex)];
+        showRoute(choice);
       });
     });
     const first = results.querySelector("[data-route-index]");
     first.classList.add("selected");
-    showRoute(candidates[0].train, candidates[0].stops);
+    showRoute(shownCandidates[0]);
   });
 }
 
