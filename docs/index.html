@@ -262,6 +262,12 @@ table.tr-table details .tr-panel{line-height:1.65;white-space:normal}
   .tr-hero h1{font-size:2rem}
   .tr-stat .l{font-size:.68rem}
 }
+/* Keep all dashboard tabs inside the three-line menu on every screen. */
+.tr-navbar .wrap{position:relative}
+#navbar-toggle{display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:40px}
+.tr-nav-links{display:none;position:absolute;top:calc(100% + .5rem);right:1rem;left:auto;width:min(340px,calc(100vw - 2rem));flex-direction:column;align-items:stretch;gap:.25rem;padding:.75rem;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:0 14px 32px rgba(0,0,0,.35);z-index:1001}
+.tr-nav-links.open{display:flex}
+.tr-nav-links a{width:100%;padding:.65rem .75rem;border-radius:7px}
 </style>
 
 </head>
