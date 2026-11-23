@@ -264,10 +264,13 @@ table.tr-table details .tr-panel{line-height:1.65;white-space:normal}
 }
 /* Keep all dashboard tabs inside the three-line menu on every screen. */
 .tr-navbar .wrap{position:relative}
+.tr-nav-actions{margin-left:auto;display:flex;align-items:center;gap:.5rem}
+.tr-menu-account{color:var(--muted);font-size:.85rem;padding:.65rem .75rem;border-top:1px solid var(--border);margin-top:.35rem}
 #navbar-toggle{display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:40px}
 .tr-nav-links{display:none;position:absolute;top:calc(100% + .5rem);right:1rem;left:auto;width:min(340px,calc(100vw - 2rem));flex-direction:column;align-items:stretch;gap:.25rem;padding:.75rem;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:0 14px 32px rgba(0,0,0,.35);z-index:1001}
 .tr-nav-links.open{display:flex}
 .tr-nav-links a{width:100%;padding:.65rem .75rem;border-radius:7px}
+@media(max-width:460px){.tr-nav-actions .btn{font-size:.78rem;padding:.35rem .5rem}.tr-brand{font-size:1.08rem}.tr-navbar .wrap{gap:.5rem;padding:.65rem .7rem}}
 </style>
 
 </head>
@@ -280,8 +283,8 @@ table.tr-table details .tr-panel{line-height:1.65;white-space:normal}
 
     <a href="#/" class="tr-brand"><i class="fa-solid fa-satellite-dish"></i> Train Radar</a>
 
+    <div class="tr-nav-actions" id="navActions"></div>
     <button id="navbar-toggle" class="btn tr-btn-ghost" aria-label="Toggle navigation" aria-expanded="false"><i class="fa-solid fa-bars"></i></button>
-
     <div class="tr-nav-links" id="navLinks"></div>
 
   </div>
@@ -765,10 +768,17 @@ function renderNavbar() {
   const current = (location.hash || "#/").split("?")[0];
 
   const links = [
-    { href: "#/ask", label: "Ask Railways", show: true },
+    { href: "#/", label: "Home", show: true },
+    { href: "#/dashboard", label: "Dashboard", show: loggedIn },
+    { href: "#/trains", label: "Trains", show: true },
+    { href: "#/replay", label: "Train Replay", show: true },
+    { href: "#/journey-planner", label: "Plan a Journey", show: true },
+    { href: "#/stations", label: "Stations", show: true },
+    { href: "#/favorites", label: "Favorites", show: loggedIn },
+    { href: "#/profile", label: "Profile", show: loggedIn },
   ];
 
-  let html = links.filter(l => l.show).map(l =>
+  let menuHtml = links.filter(l => l.show).map(l =>
 
     '<a href="' + l.href + '" class="' + (current === l.href ? "active" : "") + '">' + UI.escapeHTML(l.label) + "</a>"
 
@@ -776,17 +786,14 @@ function renderNavbar() {
 
   if (loggedIn) {
 
-    html += '<span class="tr-mono" style="color:var(--muted);font-size:.85rem"><i class="fa-solid fa-user"></i> ' + UI.escapeHTML((user && user.name) || "Account") + '</span>';
-
-    html += '<a href="#" id="logoutLink" class="btn tr-btn-ghost btn-sm">Logout</a>';
+    menuHtml += '<span class="tr-mono tr-menu-account"><i class="fa-solid fa-user"></i> ' + UI.escapeHTML((user && user.name) || "Account") + '</span>';
 
   } else {
-
-    html += '<a href="#/login" class="btn tr-btn-ghost btn-sm">Login</a>';
-
   }
 
-  document.getElementById("navLinks").innerHTML = html;
+  document.getElementById("navLinks").innerHTML = menuHtml;
+  document.getElementById("navActions").innerHTML = '<a href="#/ask" class="btn tr-btn-ghost btn-sm ' + (current === "#/ask" ? "active" : "") + '">Ask Railways</a>' +
+    (loggedIn ? '<a href="#" id="logoutLink" class="btn btn-tr btn-sm">Logout</a>' : '<a href="#/login" class="btn btn-tr btn-sm">Login</a>');
 
   const logoutLink = document.getElementById("logoutLink");
 
