@@ -1429,6 +1429,18 @@ async function renderTrains(app, queryParams) {
 
 async function renderReplayTrains(app, queryParams) {
   const initialQ = queryParams.get("q") || "";
+  const currentParts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date());
+  const currentHour = Number(currentParts.find(part => part.type === "hour")?.value || 0);
+  const currentMinutePart = Number(currentParts.find(part => part.type === "minute")?.value || 0);
+  const replayMinute = currentHour * 60 + currentMinutePart;
+  const replayHourText = String(currentHour).padStart(2, "0");
+  const replayMinuteText = String(currentMinutePart).padStart(2, "0");
+  const replayClockText = replayHourText + ":" + replayMinuteText;
+  const demoDate = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric"
+  }).format(new Date());
   app.innerHTML = `
     <h2><i class="fa-solid fa-train"></i> Mumbai Local Train Replay</h2>
     <p class="text-muted">Browse replay services and their recorded details. Use Train Replay to choose another time.</p>
@@ -1437,15 +1449,12 @@ async function renderReplayTrains(app, queryParams) {
       <div class="col-12 col-md-4"><select id="replayTrainLine" class="form-select"><option value="">All lines</option></select></div>
       <div class="col-12 col-md-2"><a href="#/replay" class="btn btn-tr w-100">Open Replay Map</a></div>
     </div>
-    <div class="small text-muted mb-2">Showing train positions at 12:00. Use Train Replay to change the time.</div>
+    <div class="small text-muted mb-2">Showing demo train positions at ${replayClockText} IST on ${demoDate}. Use Train Replay to change the time.</div>
     <div id="replayTrainRows">${UI.loading("Loading replay trains…")}</div>`;
 
   const [summary, snapshot] = await Promise.all([
-    API.getReplaySummary(), API.getReplayPositions("2026-11-21T12:00:00", null)
+    API.getReplaySummary(), API.getReplayPositions("2026-11-21T" + replayHourText + ":" + replayMinuteText + ":00", null)
   ]);
-  const demoDate = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric"
-  }).format(new Date());
   const lineSelect = document.getElementById("replayTrainLine");
   lineSelect.innerHTML += summary.lines.map(line => '<option value="' + UI.escapeHTML(line.code) + '">' + UI.escapeHTML(line.name) + '</option>').join("");
   const search = document.getElementById("replayTrainSearch");
@@ -1457,15 +1466,15 @@ async function renderReplayTrains(app, queryParams) {
       (!line || item.line_code === line) &&
       (!query || [item.train_no, item.line_name, item.origin, item.destination, item.service_type].join(" ").toLowerCase().includes(query))
     );
-    if (!items.length) { rows.innerHTML = UI.empty("No replay trains match that search at 12:00."); return; }
+    if (!items.length) { rows.innerHTML = UI.empty("No replay trains match that search at " + replayClockText + "."); return; }
     rows.innerHTML = '<div class="tr-table-wrap"><table class="tr-table"><thead><tr><th>Train</th><th>Line</th><th>Type</th><th>Route</th><th>Direction</th><th>Speed</th><th></th></tr></thead><tbody>' +
       items.map(item => '<tr><td class="tr-mono">' + UI.escapeHTML(item.train_no) + '</td><td>' + UI.escapeHTML(item.line_name) +
       '</td><td>' + UI.escapeHTML(item.service_type) + '</td><td>' + UI.escapeHTML(item.origin) + ' → ' + UI.escapeHTML(item.destination) +
       '</td><td>' + UI.escapeHTML(item.direction) + '</td><td>' + UI.escapeHTML(String(item.speed_kmh)) + ' km/h</td><td><details><summary class="btn tr-btn-ghost btn-sm">Train info</summary><div class="tr-panel p-2 mt-1" style="min-width:220px"><div><strong>Trip:</strong> ' + UI.escapeHTML(String(item.trip_id)) +
       '</div><div><strong>Departure:</strong> ' + UI.escapeHTML(demoDate + " " + (String(item.scheduled_departure).match(/\d{2}:\d{2}:\d{2}/) || [""])[0] + " IST") + '</div><div><strong>Position time:</strong> ' + UI.escapeHTML(demoDate + " " + (String(item.ts_local).match(/\d{2}:\d{2}:\d{2}/) || [""])[0] + " IST") +
       '</div><div><strong>Coordinates:</strong> ' + UI.escapeHTML(String(item.latitude)) + ', ' + UI.escapeHTML(String(item.longitude)) +
-      '</div><div><strong>Heading:</strong> ' + UI.escapeHTML(String(item.heading_deg)) + '°</div><a class="btn btn-tr btn-sm mt-2" href="#/replay?line=' + encodeURIComponent(item.line_code) + '&time=720&trip=' + encodeURIComponent(item.trip_id) + '">Show on map</a></div></details></td></tr>').join("") +
-      '</tbody></table></div><p class="small text-muted mt-2">' + items.length + ' demo trains · ' + UI.escapeHTML(demoDate + " 12:00 IST") + '</p>';
+      '</div><div><strong>Heading:</strong> ' + UI.escapeHTML(String(item.heading_deg)) + '°</div><a class="btn btn-tr btn-sm mt-2" href="#/replay?line=' + encodeURIComponent(item.line_code) + '&time=' + replayMinute + '&trip=' + encodeURIComponent(item.trip_id) + '">Show on map</a></div></details></td></tr>').join("") +
+      '</tbody></table></div><p class="small text-muted mt-2">' + items.length + ' demo trains · ' + UI.escapeHTML(demoDate + " " + replayClockText + " IST") + '</p>';
   }
   search.addEventListener("input", draw);
   lineSelect.addEventListener("change", draw);
@@ -2448,7 +2457,13 @@ async function renderJourneyPlanner(app) {
 
 async function renderReplay(app) {
   const replayParams = new URLSearchParams(location.hash.split("?")[1] || "");
-  const initialMinute = Math.max(0, Math.min(1439, Number(replayParams.get("time") || 720)));
+  const requestedMinute = replayParams.get("time");
+  const currentParts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date());
+  const currentMinute = Number(currentParts.find(part => part.type === "hour")?.value || 0) * 60 +
+    Number(currentParts.find(part => part.type === "minute")?.value || 0);
+  const initialMinute = Math.max(0, Math.min(1439, Number(requestedMinute ?? currentMinute)));
   const initialLine = replayParams.get("line") || "";
   app.innerHTML = `
     <section class="tr-card" style="padding:1.25rem">
