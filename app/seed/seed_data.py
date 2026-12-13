@@ -30,8 +30,22 @@ DEMO_STATIONS: list[tuple[str, str, float, float]] = [
     ("Kalyan", "KYN", 19.2360, 73.1300),
     ("Mahim", "MM", 19.0410, 72.8402),
     ("Bandra", "BA", 19.0544, 72.8408),
+    ("Khar Road", "KHAR", 19.0715, 72.8398),
+    ("Santacruz", "STC", 19.0816, 72.8417),
+    ("Vile Parle", "VLP", 19.0996, 72.8441),
     ("Andheri", "ADH", 19.1197, 72.8464),
+    ("Jogeshwari", "JOS", 19.1360, 72.8494),
+    ("Ram Mandir", "RMAR", 19.1507, 72.8500),
+    ("Goregaon", "GMN", 19.1650, 72.8496),
+    ("Malad", "MDD", 19.1864, 72.8486),
+    ("Kandivali", "KILE", 19.2038, 72.8523),
     ("Borivali", "BVI", 19.2288, 72.8570),
+    ("Dahisar", "DIC", 19.2500, 72.8590),
+    ("Mira Road", "MIRA", 19.2813, 72.8686),
+    ("Bhayandar", "BYR", 19.3106, 72.8517),
+    ("Naigaon", "NIG", 19.3504, 72.8453),
+    ("Vasai Road", "BSR", 19.3821, 72.8318),
+    ("Nalasopara", "NSP", 19.4171, 72.8181),
     ("Virar", "VR", 19.4557, 72.8118),
     ("Vashi", "VSH", 19.0634, 72.9988),
     ("Panvel", "PNVL", 18.9910, 73.1185),
@@ -114,17 +128,27 @@ def seed_demo_data(db: Session) -> bool:
 
     It is safe to call on every startup: if data already exists it does nothing.
     """
-    already_seeded = db.scalar(select(func.count()).select_from(Station)) or db.scalar(
-        select(func.count()).select_from(Train)
-    )
-    if already_seeded:
-        return False
-
+    # Keep older databases current as the station directory grows.
+    existing_stations = {
+        station.name.casefold(): station
+        for station in db.scalars(select(Station)).all()
+    }
     stations: dict[str, Station] = {}
+    stations_added = False
     for name, code, latitude, longitude in DEMO_STATIONS:
-        station = Station(name=name, code=code, latitude=latitude, longitude=longitude)
-        db.add(station)
+        station = existing_stations.get(name.casefold())
+        if station is None:
+            station = Station(name=name, code=code, latitude=latitude, longitude=longitude)
+            db.add(station)
+            existing_stations[name.casefold()] = station
+            stations_added = True
         stations[code] = station
+
+    already_seeded = db.scalar(select(func.count()).select_from(Train))
+    if already_seeded:
+        if stations_added:
+            db.commit()
+        return stations_added
 
     for demo in DEMO_TRAINS:
         first_station = stations[demo.stops[0][0]]
