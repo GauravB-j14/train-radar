@@ -863,6 +863,7 @@ async function renderLanding(app) {
       </div>
 
       <div id="hero-map"></div>
+      <p id="heroReplayStatus" class="small text-muted mt-2 mb-0">Loading demo train feed…</p>
 
     </section>
 
@@ -899,14 +900,42 @@ async function renderLanding(app) {
   });
 
   MapModule.create("hero-map", [19.0760, 72.8777], 11);
-  API.getReplayPositions("2026-11-21T12:00:00", null).then(data => {
-    MapModule.clearMarkers("hero-map");
-    (data.items || []).forEach(item => MapModule.upsertMarker(
-      "hero-map", "replay-" + item.trip_id, item.latitude, item.longitude,
-      "<strong>" + UI.escapeHTML(item.line_name) + " " + UI.escapeHTML(item.train_no) + "</strong><br>Simulated replay · " + UI.escapeHTML(item.ts_local),
-      MapModule.trainIcon
-    ));
-  }).catch(() => {});
+  let replayMinute = (() => {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).formatToParts(new Date());
+    const hour = Number(parts.find(part => part.type === "hour")?.value || 0);
+    const minute = Number(parts.find(part => part.type === "minute")?.value || 0);
+    return hour * 60 + minute;
+  })();
+  let replayLoading = false;
+  const replayStatus = document.getElementById("heroReplayStatus");
+  async function refreshHeroReplay() {
+    if (replayLoading || !document.getElementById("hero-map")) return;
+    replayLoading = true;
+    const hh = String(Math.floor(replayMinute / 60)).padStart(2, "0");
+    const mm = String(replayMinute % 60).padStart(2, "0");
+    try {
+      const data = await API.getReplayPositions("2026-11-21T" + hh + ":" + mm + ":00", null);
+      const items = data.items || [];
+      MapModule.clearMarkers("hero-map");
+      items.forEach(item => MapModule.upsertMarker(
+        "hero-map", "replay-" + item.trip_id, item.latitude, item.longitude,
+        "<strong>" + UI.escapeHTML(item.line_name) + " " + UI.escapeHTML(item.train_no) + "</strong><br>Demo position · " + UI.escapeHTML(item.ts_local),
+        MapModule.trainIcon
+      ));
+      if (replayStatus) replayStatus.textContent = "Demo feed · " + items.length + " trains · " + hh + ":" + mm + " IST";
+    } catch (err) {
+      if (replayStatus) replayStatus.textContent = "Demo feed unavailable · " + UI.errorMessage(err);
+    } finally {
+      replayLoading = false;
+    }
+  }
+  refreshHeroReplay();
+  heroReplayTimer = setInterval(() => {
+    replayMinute = (replayMinute + 1) % 1440;
+    refreshHeroReplay();
+  }, 5000);
 
 }
 
@@ -1539,6 +1568,7 @@ function trainRowHTML(t) {
 
 let liveRefreshInterval = null;
 let liveVisibilityHandler = null;
+let heroReplayTimer = null;
 
 function stopLiveRefresh() {
 
@@ -2614,6 +2644,7 @@ async function renderProfile(app) {
 function cleanupPage() {
 
   stopLiveRefresh();
+  if (heroReplayTimer) { clearInterval(heroReplayTimer); heroReplayTimer = null; }
 
   MapModule.destroyAll();
 
