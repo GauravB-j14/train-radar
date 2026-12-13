@@ -1473,7 +1473,7 @@ async function renderReplayTrains(app, queryParams) {
       '</td><td>' + UI.escapeHTML(item.direction) + '</td><td>' + UI.escapeHTML(String(item.speed_kmh)) + ' km/h</td><td><details><summary class="btn tr-btn-ghost btn-sm">Train info</summary><div class="tr-panel p-2 mt-1" style="min-width:220px"><div><strong>Trip:</strong> ' + UI.escapeHTML(String(item.trip_id)) +
       '</div><div><strong>Departure:</strong> ' + UI.escapeHTML(demoDate + " " + (String(item.scheduled_departure).match(/\d{2}:\d{2}:\d{2}/) || [""])[0] + " IST") + '</div><div><strong>Position time:</strong> ' + UI.escapeHTML(demoDate + " " + (String(item.ts_local).match(/\d{2}:\d{2}:\d{2}/) || [""])[0] + " IST") +
       '</div><div><strong>Coordinates:</strong> ' + UI.escapeHTML(String(item.latitude)) + ', ' + UI.escapeHTML(String(item.longitude)) +
-      '</div><div><strong>Heading:</strong> ' + UI.escapeHTML(String(item.heading_deg)) + '°</div><a class="btn btn-tr btn-sm mt-2" href="#/replay?line=' + encodeURIComponent(item.line_code) + '&time=' + replayMinute + '&trip=' + encodeURIComponent(item.trip_id) + '">Show on map</a></div></details></td></tr>').join("") +
+      '</div><div><strong>Heading:</strong> ' + UI.escapeHTML(String(item.heading_deg)) + '°</div><a class="btn btn-tr btn-sm mt-2" href="#/replay?line=' + encodeURIComponent(item.line_code) + '&mode=live&trip=' + encodeURIComponent(item.trip_id) + '&line=' + encodeURIComponent(item.line_code) + '">Show on map</a></div></details></td></tr>').join("") +
       '</tbody></table></div><p class="small text-muted mt-2">' + items.length + ' demo trains · ' + UI.escapeHTML(demoDate + " " + replayClockText + " IST") + '</p>';
   }
   search.addEventListener("input", draw);
@@ -1584,6 +1584,7 @@ function trainRowHTML(t) {
 let liveRefreshInterval = null;
 let liveVisibilityHandler = null;
 let heroReplayTimer = null;
+let replayPlaybackTimer = null;
 
 function stopLiveRefresh() {
 
@@ -2457,7 +2458,8 @@ async function renderJourneyPlanner(app) {
 
 async function renderReplay(app) {
   const replayParams = new URLSearchParams(location.hash.split("?")[1] || "");
-  const requestedMinute = replayParams.get("time");
+  const liveDemo = replayParams.get("mode") === "live";
+  const requestedMinute = liveDemo ? null : replayParams.get("time");
   const currentParts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
   }).formatToParts(new Date());
@@ -2467,9 +2469,9 @@ async function renderReplay(app) {
   const initialLine = replayParams.get("line") || "";
   app.innerHTML = `
     <section class="tr-card" style="padding:1.25rem">
-      <h2><i class="fa-solid fa-clock-rotate-left"></i> Mumbai Train Replay</h2>
+      <h2 id="replayTitle"><i class="fa-solid fa-clock-rotate-left"></i> Mumbai Train Replay</h2>
 
-      <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+      <div id="replayControls" class="d-flex flex-wrap align-items-center gap-3 mb-3">
         <label>Line <select id="replayLine" class="form-select d-inline-block" style="width:auto"></select></label>
         <label>Time <input id="replayTime" type="range" min="0" max="1439" value="720" step="1" style="width:min(55vw,420px)"></label>
         <strong id="replayClock" class="tr-mono">12:00</strong>
@@ -2480,6 +2482,10 @@ async function renderReplay(app) {
       <p id="replayNotice" class="small text-muted mt-2">Loading replay data…</p>
     </section>`;
 
+  if (liveDemo) {
+    document.getElementById("replayTitle").textContent = "Simulated Live Train Location";
+    document.getElementById("replayControls").hidden = true;
+  }
   const summary = await API.getReplaySummary();
   const lineSelect = document.getElementById("replayLine");
   lineSelect.innerHTML = '<option value="">All lines</option>' + summary.lines.map(line =>
@@ -2519,7 +2525,9 @@ async function renderReplay(app) {
       ));
       count.textContent = replayParams.get("trip") ? (visibleItems.length ? "Selected train" : "No position at this time") : visibleItems.length + " trains at this time";
       if (replayParams.get("trip") && visibleItems.length) MapModule.panTo(mapId, visibleItems[0].latitude, visibleItems[0].longitude, 14);
-      notice.textContent = "Demo playback · " + demoDate + " · " + summary.position_count.toLocaleString() + " simulated positions.";
+      notice.textContent = liveDemo
+        ? "Simulated live location · " + demoDate + " " + hh + ":" + mm + " IST · updates automatically"
+        : "Demo playback · " + demoDate + " · " + summary.position_count.toLocaleString() + " simulated positions.";
     } catch (err) {
       notice.textContent = UI.errorMessage(err);
     }
@@ -2528,7 +2536,7 @@ async function renderReplay(app) {
   lineSelect.addEventListener("change", refresh);
   document.getElementById("replayPlay").addEventListener("click", event => {
     if (timer) {
-      clearInterval(timer); timer = null;
+      clearInterval(timer); timer = null; replayPlaybackTimer = null;
       event.currentTarget.innerHTML = '<i class="fa-solid fa-play"></i> Play';
       return;
     }
@@ -2536,9 +2544,17 @@ async function renderReplay(app) {
     timer = setInterval(() => {
       slider.value = (Number(slider.value) + 1) % 1440;
       refresh();
-    }, 1500);
+    }, liveDemo ? 5000 : 1500);
+    replayPlaybackTimer = timer;
   });
   await refresh();
+  if (liveDemo) {
+    timer = setInterval(() => {
+      slider.value = (Number(slider.value) + 1) % 1440;
+      refresh();
+    }, 5000);
+    replayPlaybackTimer = timer;
+  }
 }
 
 async function renderRailwayQA(app) {
@@ -2669,6 +2685,7 @@ function cleanupPage() {
 
   stopLiveRefresh();
   if (heroReplayTimer) { clearInterval(heroReplayTimer); heroReplayTimer = null; }
+  if (replayPlaybackTimer) { clearInterval(replayPlaybackTimer); replayPlaybackTimer = null; }
 
   MapModule.destroyAll();
 
