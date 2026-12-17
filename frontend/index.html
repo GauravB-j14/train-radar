@@ -2612,11 +2612,6 @@ async function renderRailwayQA(app) {
         <input id="qaInput" class="form-control" maxlength="500" placeholder="Ask any railway question in your own words…" required>
         <button id="qaSend" class="btn btn-tr" type="submit"><i class="fa-solid fa-paper-plane"></i> Ask</button>
       </form>
-      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">
-        <button type="button" class="btn tr-btn-ghost btn-sm qa-suggestion">Where is train 12925 now?</button>
-        <button type="button" class="btn tr-btn-ghost btn-sm qa-suggestion">What are the next stations for train 12925?</button>
-        <button type="button" class="btn tr-btn-ghost btn-sm qa-suggestion">Show the route for train 12925</button>
-      </div>
     </section>`;
   const messages = document.getElementById("qaMessages");
   const form = document.getElementById("qaForm");
@@ -2630,9 +2625,6 @@ async function renderRailwayQA(app) {
     bubble.scrollIntoView({ block: "nearest" });
     return bubble;
   }
-  document.querySelectorAll(".qa-suggestion").forEach(button => {
-    button.addEventListener("click", () => { input.value = button.textContent; form.requestSubmit(); });
-  });
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const question = input.value.trim();
