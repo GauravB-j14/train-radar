@@ -1247,25 +1247,37 @@ async function renderDashboard(app) {
   }
 
   try {
-
-    const favs = await API.getFavorites();
-
-    const list = Array.isArray(favs) ? favs : (favs.items || []);
-
-    document.getElementById("statFavorites").textContent = list.length;
-
+    const [favoriteResponse, replayFavoriteResponse] = await Promise.all([
+      API.getFavorites(), API.getReplayFavorites()
+    ]);
+    const favorites = Array.isArray(favoriteResponse) ? favoriteResponse : (favoriteResponse.items || []);
+    const replayFavorites = Array.isArray(replayFavoriteResponse) ? replayFavoriteResponse : (replayFavoriteResponse.items || []);
+    document.getElementById("statFavorites").textContent = favorites.length + replayFavorites.length;
     const box = document.getElementById("dashFavorites");
-
-    if (!list.length) { box.innerHTML = UI.empty("You haven't added any favorite trains yet."); return; }
-
-    box.innerHTML = '<div class="tr-panel">' + list.slice(0, 6).map(t => favoriteRowHTML(t)).join("") + "</div>";
-
+    if (!favorites.length && !replayFavorites.length) {
+      box.innerHTML = UI.empty("You haven't added any favorite trains yet.");
+      return;
+    }
+    const sections = [];
+    if (favorites.length) {
+      sections.push('<h6>Train directory</h6>' + favorites.slice(0, 6).map(favoriteRowHTML).join(""));
+    }
+    if (replayFavorites.length) {
+      sections.push('<h6 class="mt-3">Simulated trains</h6>' + replayFavorites.slice(0, 6).map(replayFavoriteRowHTML).join(""));
+    }
+    box.innerHTML = '<div class="tr-panel">' + sections.join("") + "</div>";
   } catch (err) {
-
     document.getElementById("dashFavorites").innerHTML = UI.alertHTML(UI.errorMessage(err));
-
   }
 
+}
+
+function replayFavoriteRowHTML(item) {
+  const href = "#/replay?mode=live&trip=" + encodeURIComponent(item.trip_id) + "&line=" + encodeURIComponent(item.line_code);
+  return '<div class="tr-row"><div class="flex-grow-1"><strong>' + UI.escapeHTML(item.train_no || "Train") + '</strong> ' +
+    '<span class="tr-mono" style="color:var(--muted)">' + UI.escapeHTML(item.line_name || "Simulated") + '</span>' +
+    '<div style="color:var(--muted);font-size:.85rem">' + UI.escapeHTML(item.origin || "") + ' → ' + UI.escapeHTML(item.destination || "") + '</div></div>' +
+    '<a href="' + href + '" class="btn tr-btn-ghost btn-sm ms-2">Show on map</a></div>';
 }
 
 function favoriteRowHTML(t) {
