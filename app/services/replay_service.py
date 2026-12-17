@@ -12,41 +12,6 @@ def _connect():
     return sqlite3.connect(f"file:{DB_PATH.as_posix()}?mode=ro", uri=True)
 
 
-def get_adjacent_stations(station_name: str) -> list[dict]:
-    """Get the previous and next stations in the bundled route sequence."""
-    with _connect() as db:
-        rows = db.execute(
-            """SELECT s.name, ls.line_code, l.name, ls.seq,
-                      prev.name, next.name
-               FROM stations s
-               JOIN line_stations ls ON ls.station_id = s.station_id
-               JOIN lines l ON l.line_code = ls.line_code
-               LEFT JOIN line_stations prev_ls
-                 ON prev_ls.line_code = ls.line_code AND prev_ls.seq = ls.seq - 1
-               LEFT JOIN stations prev ON prev.station_id = prev_ls.station_id
-               LEFT JOIN line_stations next_ls
-                 ON next_ls.line_code = ls.line_code AND next_ls.seq = ls.seq + 1
-               LEFT JOIN stations next ON next.station_id = next_ls.station_id
-               WHERE lower(s.name) = lower(?)
-               ORDER BY ls.line_code""",
-            (station_name.strip(),),
-        ).fetchall()
-    return [
-        {"station": row[0], "line_code": row[1], "line_name": row[2],
-         "previous": row[4], "next": row[5]}
-        for row in rows
-    ]
-
-
-def find_station_name(question: str) -> str | None:
-    """Find the longest bundled station name mentioned in a question."""
-    with _connect() as db:
-        names = [row[0] for row in db.execute("SELECT name FROM stations")]
-    lowered = question.casefold()
-    matches = [name for name in names if name.casefold() in lowered]
-    return max(matches, key=len) if matches else None
-
-
 def get_replay_summary():
     with _connect() as db:
         lines = [

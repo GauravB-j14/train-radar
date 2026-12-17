@@ -7,7 +7,6 @@ import httpx
 
 from app.config import get_settings
 from app.services.railway_mcp_service import call_railway_tool
-from app.services.replay_service import find_station_name, get_adjacent_stations
 
 SYSTEM_INSTRUCTION = (
     "You are a helpful local travel assistant. Sound natural and answer the exact "
@@ -59,34 +58,6 @@ FUNCTIONS = [
 ]
 ALLOWED_FUNCTIONS = {item["name"] for item in FUNCTIONS}
 
-
-def _answer_adjacent_station_question(question: str) -> str | None:
-    lowered = question.casefold()
-    asks_neighbors = any(phrase in lowered for phrase in (
-        "before and after", "previous and next", "stations before", "stations after",
-        "next to", "adjacent", "nearby stations",
-    ))
-    if not asks_neighbors:
-        return None
-    station_name = find_station_name(question)
-    if not station_name:
-        return None
-    routes = get_adjacent_stations(station_name)
-    if not routes:
-        return None
-    answers = []
-    for route in routes:
-        neighbors = []
-        if route["previous"]:
-            neighbors.append(f"{route['previous']} before it")
-        if route["next"]:
-            neighbors.append(f"{route['next']} after it")
-        if neighbors:
-            answers.append(f"On the {route['line_name']}, {', '.join(neighbors)}")
-    if not answers:
-        return None
-    return f"{station_name}: " + "; ".join(answers) + "."
-
 def _call_railway_function(name: str, args: dict) -> str:
     if name not in ALLOWED_FUNCTIONS:
         raise ValueError("Unknown railway tool")
@@ -103,9 +74,6 @@ def _answer_without_gemini(question: str, context_train_number: str | None = Non
     """Answer railway lookups directly through MCP when Gemini is unavailable."""
     text = question.strip()
     lowered = text.lower()
-    adjacent_answer = _answer_adjacent_station_question(text)
-    if adjacent_answer:
-        return adjacent_answer
     train_match = re.search(r"\b\d{4,6}\b", text)
     train_number = context_train_number or (train_match.group(0) if train_match else None)
 
@@ -140,9 +108,6 @@ def answer_custom_question(
     context_train_number: str | None = None,
     history: list[dict] | None = None,
 ) -> str:
-    adjacent_answer = _answer_adjacent_station_question(question)
-    if adjacent_answer:
-        return adjacent_answer
     settings = get_settings()
     if not settings.gemini_api_key or not settings.gemini_api_key.strip():
         try:
