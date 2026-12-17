@@ -8,8 +8,10 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from app import crud
+from app.auth import hash_password
 from app.config import API_V1_PREFIX, DEMO_DATA_NOTICE, get_settings
 from app.database import SessionLocal, init_db
 from app.routers import favorites, qa, replay, routes, stations, trains, users
@@ -22,14 +24,39 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DASHBOARD_FILE = PROJECT_ROOT / "frontend" / "index.html"
 
 
+def seed_default_account(db) -> bool:
+    """Create the optional bootstrap account once without logging its credentials."""
+    email = (settings.default_account_email or "").strip().lower()
+    password = settings.default_account_password or ""
+    if not email or not password:
+        return False
+    if len(password) < 8:
+        logger.warning("Default account was not created: DEFAULT_ACCOUNT_PASSWORD must be at least 8 characters.")
+        return False
+    if crud.get_user_by_email(db, email) is not None:
+        return False
+    try:
+        crud.create_user(
+            db,
+            name=settings.default_account_name.strip() or "Gaurav",
+            email=email,
+            hashed_password=hash_password(password),
+        )
+    except IntegrityError:
+        db.rollback()
+        return False
+    return True
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Runs once when the server starts: create tables and add demo data."""
+    """Runs once when the server starts: create tables and add configured demo data."""
     init_db()
-    if settings.seed_demo_data:
-        with SessionLocal() as db:
-            if seed_demo_data(db):
-                logger.info("Demo Mumbai train data added to the empty database.")
+    with SessionLocal() as db:
+        if settings.seed_demo_data and seed_demo_data(db):
+            logger.info("Demo Mumbai train data added to the empty database.")
+        if seed_default_account(db):
+            logger.info("Configured default account created.")
     yield
 
 

@@ -55,6 +55,12 @@ class Settings(BaseSettings):
 
     seed_demo_data: bool = True
 
+    # Optional one-time bootstrap account. Supply credentials through the host's
+    # environment settings; never commit account passwords to source control.
+    default_account_name: str = "Gaurav"
+    default_account_email: str | None = None
+    default_account_password: str | None = None
+
     # RailRadar API configuration
     railradar_api_key: str | None = None
     railradar_base_url: str = "https://api.railradar.in"
