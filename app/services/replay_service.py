@@ -64,3 +64,24 @@ def get_replay_positions(at: datetime, line_code: str | None = None):
         "notice": "Simulated replay data. These are not live train locations.",
         "items": [dict(row) for row in rows],
     }
+
+
+def get_replay_trip_details(trip_ids: list[int]) -> list[dict]:
+    """Return identifying details for saved trips in the bundled replay database."""
+    if not trip_ids:
+        return []
+    placeholders = ",".join("?" for _ in trip_ids)
+    query = f"""
+        SELECT t.trip_id, t.train_no, t.line_code, l.name AS line_name,
+               t.service_type, t.origin, t.destination, t.direction
+        FROM trips t JOIN lines l ON l.line_code = t.line_code
+        WHERE t.trip_id IN ({placeholders})
+        ORDER BY t.line_code, t.train_no
+    """
+    with _connect() as db:
+        rows = db.execute(query, trip_ids).fetchall()
+    columns = (
+        "trip_id", "train_no", "line_code", "line_name",
+        "service_type", "origin", "destination", "direction",
+    )
+    return [dict(zip(columns, row)) for row in rows]

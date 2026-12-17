@@ -477,6 +477,12 @@ const API = {
 
   removeFavorite: (trainId) => apiRequest("DELETE", "/favorites/" + trainId, { auth: true }),
 
+  getReplayFavorites: () => apiRequest("GET", "/favorites/replay", { auth: true }),
+
+  addReplayFavorite: (tripId) => apiRequest("POST", "/favorites/replay/" + tripId, { auth: true }),
+
+  removeReplayFavorite: (tripId) => apiRequest("DELETE", "/favorites/replay/" + tripId, { auth: true }),
+
   health: () => apiRequest("GET", "/health"),
 
 };
@@ -1466,9 +1472,12 @@ async function renderReplayTrains(app, queryParams) {
     <div class="small text-muted mb-2">Showing demo train positions at ${replayClockText} IST on ${demoDate}. Use Train Replay to change the time.</div>
     <div id="replayTrainRows">${UI.loading("Loading replay trains…")}</div>`;
 
-  const [summary, snapshot] = await Promise.all([
-    API.getReplaySummary(), API.getReplayPositions("2026-11-21T" + replayHourText + ":" + replayMinuteText + ":00", null)
+  const [summary, snapshot, replayFavorites] = await Promise.all([
+    API.getReplaySummary(),
+    API.getReplayPositions("2026-11-21T" + replayHourText + ":" + replayMinuteText + ":00", null),
+    Auth.isLoggedIn() ? API.getReplayFavorites().catch(() => []) : Promise.resolve([])
   ]);
+  const replayFavoriteIds = new Set(replayFavorites.map(item => Number(item.trip_id)));
   const lineSelect = document.getElementById("replayTrainLine");
   lineSelect.innerHTML += summary.lines.map(line => '<option value="' + UI.escapeHTML(line.code) + '">' + UI.escapeHTML(line.name) + '</option>').join("");
   const search = document.getElementById("replayTrainSearch");
@@ -1481,14 +1490,41 @@ async function renderReplayTrains(app, queryParams) {
       (!query || [item.train_no, item.line_name, item.origin, item.destination, item.service_type].join(" ").toLowerCase().includes(query))
     );
     if (!items.length) { rows.innerHTML = UI.empty("No replay trains match that search at " + replayClockText + "."); return; }
-    rows.innerHTML = '<div class="tr-table-wrap"><table class="tr-table"><thead><tr><th>Train</th><th>Line</th><th>Type</th><th>Route</th><th>Direction</th><th>Speed</th><th></th></tr></thead><tbody>' +
-      items.map(item => '<tr><td class="tr-mono">' + UI.escapeHTML(item.train_no) + '</td><td>' + UI.escapeHTML(item.line_name) +
-      '</td><td>' + UI.escapeHTML(item.service_type) + '</td><td>' + UI.escapeHTML(item.origin) + ' → ' + UI.escapeHTML(item.destination) +
-      '</td><td>' + UI.escapeHTML(item.direction) + '</td><td>' + UI.escapeHTML(String(item.speed_kmh)) + ' km/h</td><td><details><summary class="btn tr-btn-ghost btn-sm">Train info</summary><div class="tr-panel p-2 mt-1" style="min-width:220px"><div><strong>Trip:</strong> ' + UI.escapeHTML(String(item.trip_id)) +
-      '</div><div><strong>Departure:</strong> ' + UI.escapeHTML(demoDate + " " + (String(item.scheduled_departure).match(/\d{2}:\d{2}:\d{2}/) || [""])[0] + " IST") + '</div><div><strong>Position time:</strong> ' + UI.escapeHTML(demoDate + " " + (String(item.ts_local).match(/\d{2}:\d{2}:\d{2}/) || [""])[0] + " IST") +
-      '</div><div><strong>Coordinates:</strong> ' + UI.escapeHTML(String(item.latitude)) + ', ' + UI.escapeHTML(String(item.longitude)) +
-      '</div><div><strong>Heading:</strong> ' + UI.escapeHTML(String(item.heading_deg)) + '°</div><a class="btn btn-tr btn-sm mt-2" href="#/replay?line=' + encodeURIComponent(item.line_code) + '&mode=live&trip=' + encodeURIComponent(item.trip_id) + '&line=' + encodeURIComponent(item.line_code) + '">Show on map</a></div></details></td></tr>').join("") +
+    rows.innerHTML = '<div class="tr-table-wrap"><table class="tr-table"><thead><tr><th>Train</th><th>Line</th><th>Type</th><th>Route</th><th>Direction</th><th>Speed</th><th>Actions</th></tr></thead><tbody>' +
+      items.map(item => {
+        const favorite = replayFavoriteIds.has(Number(item.trip_id));
+        const label = favorite ? "Remove from favorites" : "Add to favorites";
+        return '<tr><td class="tr-mono">' + UI.escapeHTML(item.train_no) + '</td><td>' + UI.escapeHTML(item.line_name) +
+          '</td><td>' + UI.escapeHTML(item.service_type) + '</td><td>' + UI.escapeHTML(item.origin) + ' → ' + UI.escapeHTML(item.destination) +
+          '</td><td>' + UI.escapeHTML(item.direction) + '</td><td>' + UI.escapeHTML(String(item.speed_kmh)) + ' km/h</td><td><div class="d-flex align-items-start gap-2">' +
+          '<button type="button" class="tr-star ' + (favorite ? "active" : "") + '" data-replay-favorite="' + encodeURIComponent(item.trip_id) +
+          '" aria-pressed="' + String(favorite) + '" aria-label="' + label + '" title="' + label + '"><i class="fa-solid fa-star"></i><span>' + (favorite ? "Saved" : "Favorite") + '</span></button>' +
+          '<details><summary class="btn tr-btn-ghost btn-sm">Train info</summary><div class="tr-panel p-2 mt-1" style="min-width:220px"><div><strong>Trip:</strong> ' + UI.escapeHTML(String(item.trip_id)) +
+          '</div><div><strong>Departure:</strong> ' + UI.escapeHTML(demoDate + " " + (String(item.scheduled_departure).match(/\d{2}:\d{2}:\d{2}/) || [""])[0] + " IST") + '</div><div><strong>Position time:</strong> ' + UI.escapeHTML(demoDate + " " + (String(item.ts_local).match(/\d{2}:\d{2}:\d{2}/) || [""])[0] + " IST") +
+          '</div><div><strong>Coordinates:</strong> ' + UI.escapeHTML(String(item.latitude)) + ', ' + UI.escapeHTML(String(item.longitude)) +
+          '</div><div><strong>Heading:</strong> ' + UI.escapeHTML(String(item.heading_deg)) + '°</div><a class="btn btn-tr btn-sm mt-2" href="#/replay?line=' + encodeURIComponent(item.line_code) + '&mode=live&trip=' + encodeURIComponent(item.trip_id) + '&line=' + encodeURIComponent(item.line_code) + '">Show on map</a></div></details></div></td></tr>';
+      }).join("") +
       '</tbody></table></div><p class="small text-muted mt-2">' + items.length + ' demo trains · ' + UI.escapeHTML(demoDate + " " + replayClockText + " IST") + '</p>';
+    rows.querySelectorAll("[data-replay-favorite]").forEach(button => {
+      button.addEventListener("click", async () => {
+        if (!Auth.isLoggedIn()) { window.location.hash = "#/login"; return; }
+        const tripId = Number(button.dataset.replayFavorite);
+        button.disabled = true;
+        try {
+          if (replayFavoriteIds.has(tripId)) {
+            await API.removeReplayFavorite(tripId);
+            replayFavoriteIds.delete(tripId);
+          } else {
+            await API.addReplayFavorite(tripId);
+            replayFavoriteIds.add(tripId);
+          }
+          draw();
+        } catch (error) {
+          alert(UI.errorMessage(error));
+          button.disabled = false;
+        }
+      });
+    });
   }
   search.addEventListener("input", draw);
   lineSelect.addEventListener("change", draw);
@@ -2015,57 +2051,51 @@ function renderStationsTable(list) {
    ========================================================================= */
 
 async function renderFavorites(app) {
-
   if (!Auth.requireAuth()) return;
-
   app.innerHTML = `<h2><i class="fa-solid fa-star"></i> Favorites</h2><div id="favResults">${UI.loading("Loading favorites…")}</div>`;
-
   const box = document.getElementById("favResults");
-
   try {
-
-    const res = await API.getFavorites();
-
-    const list = Array.isArray(res) ? res : (res.items || []);
-
-    if (!list.length) { box.innerHTML = UI.empty("You haven't added any favorite trains yet. Browse trains and tap the star to add one."); return; }
-
-    box.innerHTML = `<div class="tr-table-wrap"><table class="tr-table">
-
-      <thead><tr><th>Number</th><th>Name</th><th>Route</th><th>Status</th><th></th></tr></thead>
-
-      <tbody>${list.map(favTableRowHTML).join("")}</tbody></table></div>`;
-
-    box.querySelectorAll("[data-remove]").forEach(btn => {
-
-      btn.addEventListener("click", async () => {
-
-        btn.disabled = true;
-
+    const [regularResponse, replayResponse] = await Promise.all([
+      API.getFavorites(), API.getReplayFavorites()
+    ]);
+    const regular = Array.isArray(regularResponse) ? regularResponse : (regularResponse.items || []);
+    const replay = Array.isArray(replayResponse) ? replayResponse : (replayResponse.items || []);
+    if (!regular.length && !replay.length) {
+      box.innerHTML = UI.empty("You haven't added any favorite trains yet. Open Trains and tap Favorite to save one.");
+      return;
+    }
+    const sections = [];
+    if (regular.length) {
+      sections.push('<h3 class="mt-3">Mumbai local directory</h3><div class="tr-table-wrap"><table class="tr-table"><thead><tr><th>Number</th><th>Name</th><th>Route</th><th>Status</th><th></th></tr></thead><tbody>' +
+        regular.map(favTableRowHTML).join("") + '</tbody></table></div>');
+    }
+    if (replay.length) {
+      sections.push('<h3 class="mt-4">Simulated trains</h3><div class="tr-table-wrap"><table class="tr-table"><thead><tr><th>Number</th><th>Line</th><th>Route</th><th>Direction</th><th></th></tr></thead><tbody>' +
+        replay.map(item => '<tr><td class="tr-mono">' + UI.escapeHTML(item.train_no) + '</td><td>' + UI.escapeHTML(item.line_name) + '</td><td>' + UI.escapeHTML(item.origin) + ' → ' + UI.escapeHTML(item.destination) + '</td><td>' + UI.escapeHTML(item.direction) + '</td><td><a class="btn tr-btn-ghost btn-sm" href="#/replay?mode=live&trip=' + encodeURIComponent(item.trip_id) + '&line=' + encodeURIComponent(item.line_code) + '">Show on map</a> <button type="button" class="btn btn-outline-danger btn-sm" data-remove-replay="' + encodeURIComponent(item.trip_id) + '">Remove</button></td></tr>').join("") +
+        '</tbody></table></div>');
+    }
+    box.innerHTML = sections.join("");
+    box.querySelectorAll("[data-remove]").forEach(button => {
+      button.addEventListener("click", async () => {
+        button.disabled = true;
         try {
-
-          await API.removeFavorite(btn.dataset.remove);
-
+          await API.removeFavorite(button.dataset.remove);
           renderFavorites(document.getElementById("app"));
-
-        } catch (err) {
-
-          alert(UI.errorMessage(err));
-
-          btn.disabled = false;
-
-        }
-
+        } catch (error) { alert(UI.errorMessage(error)); button.disabled = false; }
       });
-
     });
-
-  } catch (err) {
-
-    box.innerHTML = UI.alertHTML(UI.errorMessage(err));
-
+    box.querySelectorAll("[data-remove-replay]").forEach(button => {
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          await API.removeReplayFavorite(button.dataset.removeReplay);
+          renderFavorites(document.getElementById("app"));
+        } catch (error) { alert(UI.errorMessage(error)); button.disabled = false; }
+      });
+    });
+  } catch (error) {
+    box.innerHTML = UI.alertHTML(UI.errorMessage(error));
   }
-
 }
 
 function favTableRowHTML(t) {

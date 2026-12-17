@@ -6,6 +6,7 @@ from typing import Optional
 from sqlalchemy import (
     DateTime,
     ForeignKey,
+    Integer,
     String,
     Time,
     UniqueConstraint,
@@ -167,3 +168,15 @@ class Favorite(Base):
 
     user: Mapped["User"] = relationship(back_populates="favorites")
     train: Mapped["Train"] = relationship(back_populates="favorites")
+
+
+class ReplayFavorite(Base):
+    __tablename__ = "replay_favorites"
+    __table_args__ = (UniqueConstraint("user_id", "trip_id", name="uq_replay_favorite_user_trip"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    trip_id: Mapped[int] = mapped_column(Integer, index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now)
+
+    user: Mapped["User"] = relationship()

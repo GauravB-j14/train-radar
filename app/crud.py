@@ -3,7 +3,7 @@
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.models import Favorite, LiveTrainLocation, Route, Station, Train, User
+from app.models import Favorite, LiveTrainLocation, ReplayFavorite, Route, Station, Train, User
 
 
 # ---------------------------------------------------------------- users
@@ -119,6 +119,32 @@ def list_favorites(db: Session, user_id: int) -> list[Favorite]:
         .order_by(Favorite.created_at.desc(), Favorite.id.desc())
     )
     return list(db.scalars(stmt).all())
+
+
+def list_replay_favorites(db: Session, user_id: int) -> list[ReplayFavorite]:
+    stmt = select(ReplayFavorite).where(ReplayFavorite.user_id == user_id).order_by(
+        ReplayFavorite.created_at.desc(), ReplayFavorite.id.desc()
+    )
+    return list(db.scalars(stmt).all())
+
+
+def get_replay_favorite(db: Session, user_id: int, trip_id: int) -> ReplayFavorite | None:
+    return db.scalar(select(ReplayFavorite).where(
+        ReplayFavorite.user_id == user_id, ReplayFavorite.trip_id == trip_id
+    ))
+
+
+def add_replay_favorite(db: Session, user_id: int, trip_id: int) -> ReplayFavorite:
+    favorite = ReplayFavorite(user_id=user_id, trip_id=trip_id)
+    db.add(favorite)
+    db.commit()
+    db.refresh(favorite)
+    return favorite
+
+
+def delete_replay_favorite(db: Session, favorite: ReplayFavorite) -> None:
+    db.delete(favorite)
+    db.commit()
 
 
 def get_favorite(db: Session, user_id: int, train_id: int) -> Favorite | None:
