@@ -1456,7 +1456,7 @@ async function renderReplayTrains(app, queryParams) {
     timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric"
   }).format(new Date());
   app.innerHTML = `
-    <h2><i class="fa-solid fa-train"></i> Mumbai Local Train Replay</h2>
+    <h2><i class="fa-solid fa-train"></i> Mumbai Local Trains</h2>
     <p class="text-muted">Browse replay services and their recorded details. Use Train Replay to choose another time.</p>
     <div class="row g-2 my-2">
       <div class="col-12 col-md-6"><input id="replayTrainSearch" class="form-control" placeholder="Search train, line, or route…" value="${UI.escapeHTML(initialQ)}"></div>
