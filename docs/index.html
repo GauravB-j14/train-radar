@@ -152,9 +152,9 @@ table.tr-table tr:hover td{background:rgba(255,255,255,.02)}
 
 .tr-badge.stopped,.tr-badge.cancelled{color:var(--red);border-color:var(--red)}
 
-.tr-star{cursor:pointer;color:var(--muted);background:none;border:none;font-size:1.1rem}
+.tr-star{cursor:pointer;display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .5rem;border:1px solid var(--border);border-radius:6px;color:var(--muted);background:var(--panel);font-size:.85rem;white-space:nowrap}
 
-.tr-star.active{color:var(--amber)}
+.tr-star.active{color:var(--amber);border-color:var(--amber)}
 
 /* Train details */
 
@@ -1525,7 +1525,7 @@ function renderTrainsTable(list) {
   const start = (trainsPageState.page - 1) * pageSize;
   const pageItems = list.slice(start, start + pageSize);
   resultsBox.innerHTML = '<div class="tr-table-wrap"><table class="tr-table">' +
-    '<thead><tr><th>Number</th><th>Name</th><th>Type</th><th>Source</th><th>Destination</th><th>Status</th><th>Actions</th></tr></thead>' +
+    '<thead><tr><th>Favorite</th><th>Number</th><th>Name</th><th>Type</th><th>Source</th><th>Destination</th><th>Status</th><th>Actions</th></tr></thead>' +
     '<tbody>' + pageItems.map(trainRowHTML).join("") + '</tbody></table></div>';
   let pagHtml = '<ul class="pagination">';
   for (let page = 1; page <= totalPages; page++) {
@@ -1566,12 +1566,12 @@ function trainRowHTML(train) {
   const id = train.id ?? train.train_id;
   const favorite = trainsPageState.favoriteIds.has(Number(id));
   const label = favorite ? "Remove from favorites" : "Add to favorites";
-  return '<tr><td class="tr-mono">' + UI.escapeHTML(train.train_number) + '</td><td>' + UI.escapeHTML(train.train_name) +
+  return '<tr><td><button type="button" class="tr-star ' + (favorite ? "active" : "") + '" data-favorite-train="' + encodeURIComponent(id) +
+    '" aria-pressed="' + String(favorite) + '" aria-label="' + label + '" title="' + label + '"><i class="fa-solid fa-star"></i><span>' + (favorite ? "Saved" : "Favorite") + '</span></button></td>' +
+    '<td class="tr-mono">' + UI.escapeHTML(train.train_number) + '</td><td>' + UI.escapeHTML(train.train_name) +
     '</td><td>' + UI.escapeHTML(train.train_type || "—") + '</td><td>' + UI.escapeHTML(train.source) + '</td><td>' +
     UI.escapeHTML(train.destination) + '</td><td>' + UI.statusBadge(train.status) +
-    '</td><td><button type="button" class="tr-star ' + (favorite ? "active" : "") + '" data-favorite-train="' + encodeURIComponent(id) +
-    '" aria-pressed="' + String(favorite) + '" aria-label="' + label + '" title="' + label + '"><i class="fa-solid fa-star"></i></button> ' +
-    '<a href="#/train-details?id=' + encodeURIComponent(id) + '" class="btn tr-btn-ghost btn-sm">View Details</a></td></tr>';
+    '</td><td><a href="#/train-details?id=' + encodeURIComponent(id) + '" class="btn tr-btn-ghost btn-sm">View Details</a></td></tr>';
 }
 
 
