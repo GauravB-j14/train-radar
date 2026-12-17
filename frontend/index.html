@@ -1286,11 +1286,21 @@ function favoriteRowHTML(t) {
 
    ========================================================================= */
 
-let trainsPageState = { all: [], page: 1, pageSize: 10 };
+let trainsPageState = { all: [], page: 1, pageSize: 10, favoriteIds: new Set() };
 
 async function renderTrains(app, queryParams) {
 
   const initialQ = queryParams.get("q") || "";
+  trainsPageState.favoriteIds = new Set();
+  if (Auth.isLoggedIn()) {
+    try {
+      const favorites = await API.getFavorites();
+      (Array.isArray(favorites) ? favorites : (favorites.items || [])).forEach(item => {
+        const trainId = Number(item.train_id);
+        if (Number.isFinite(trainId)) trainsPageState.favoriteIds.add(trainId);
+      });
+    } catch (_) { /* Keep browsing trains available if saved favorites cannot load. */ }
+  }
 
   app.innerHTML = `
 
@@ -1502,81 +1512,67 @@ function applyTrainFilters() {
 }
 
 function renderTrainsTable(list) {
-
   const resultsBox = document.getElementById("trainsResults");
-
   const pagBox = document.getElementById("trainsPagination");
-
   if (!list.length) {
-
     resultsBox.innerHTML = UI.empty("No trains found. Try a different search or filter.");
-
     pagBox.innerHTML = "";
-
     return;
-
   }
-
   const pageSize = trainsPageState.pageSize;
-
   const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
-
   if (trainsPageState.page > totalPages) trainsPageState.page = totalPages;
-
   const start = (trainsPageState.page - 1) * pageSize;
-
   const pageItems = list.slice(start, start + pageSize);
-
-  resultsBox.innerHTML = `
-
-    <div class="tr-table-wrap"><table class="tr-table">
-
-      <thead><tr><th>Number</th><th>Name</th><th>Type</th><th>Source</th><th>Destination</th><th>Status</th><th></th></tr></thead>
-
-      <tbody>${pageItems.map(trainRowHTML).join("")}</tbody>
-
-    </table></div>`;
-
+  resultsBox.innerHTML = '<div class="tr-table-wrap"><table class="tr-table">' +
+    '<thead><tr><th>Number</th><th>Name</th><th>Type</th><th>Source</th><th>Destination</th><th>Status</th><th>Actions</th></tr></thead>' +
+    '<tbody>' + pageItems.map(trainRowHTML).join("") + '</tbody></table></div>';
   let pagHtml = '<ul class="pagination">';
-
-  for (let p = 1; p <= totalPages; p++) {
-
-    pagHtml += '<li class="page-item ' + (p === trainsPageState.page ? "active" : "") + '"><a class="page-link" href="#" data-page="' + p + '" style="background:var(--panel);border-color:var(--border);color:' + (p === trainsPageState.page ? "#1a1305;background:var(--amber)" : "var(--text)") + '">' + p + "</a></li>";
-
+  for (let page = 1; page <= totalPages; page++) {
+    pagHtml += '<li class="page-item ' + (page === trainsPageState.page ? "active" : "") + '"><a class="page-link" href="#" data-page="' + page + '" style="background:var(--panel);border-color:var(--border);color:' + (page === trainsPageState.page ? "#1a1305;background:var(--amber)" : "var(--text)") + '">' + page + "</a></li>";
   }
-
   pagHtml += "</ul>";
-
   pagBox.innerHTML = totalPages > 1 ? pagHtml : "";
-
-  pagBox.querySelectorAll("[data-page]").forEach(a => {
-
-    a.addEventListener("click", (e) => {
-
-      e.preventDefault();
-
-      trainsPageState.page = parseInt(a.dataset.page, 10);
-
+  pagBox.querySelectorAll("[data-page]").forEach(link => {
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      trainsPageState.page = Number.parseInt(link.dataset.page, 10);
       renderTrainsTable(list);
-
     });
-
   });
-
+  resultsBox.querySelectorAll("[data-favorite-train]").forEach(button => {
+    button.addEventListener("click", async () => {
+      if (!Auth.isLoggedIn()) { window.location.hash = "#/login"; return; }
+      const trainId = Number(button.dataset.favoriteTrain);
+      button.disabled = true;
+      try {
+        if (trainsPageState.favoriteIds.has(trainId)) {
+          await API.removeFavorite(trainId);
+          trainsPageState.favoriteIds.delete(trainId);
+        } else {
+          await API.addFavorite(trainId);
+          trainsPageState.favoriteIds.add(trainId);
+        }
+        renderTrainsTable(list);
+      } catch (error) {
+        alert(UI.errorMessage(error));
+        button.disabled = false;
+      }
+    });
+  });
 }
 
-function trainRowHTML(t) {
-
-  const id = t.id ?? t.train_id;
-
-  return "<tr><td class=\"tr-mono\">" + UI.escapeHTML(t.train_number) + "</td><td>" + UI.escapeHTML(t.train_name) + "</td><td>" + UI.escapeHTML(t.train_type || "—") +
-
-    "</td><td>" + UI.escapeHTML(t.source) + "</td><td>" + UI.escapeHTML(t.destination) + "</td><td>" + UI.statusBadge(t.status) +
-
-    '</td><td><a href="#/train-details?id=' + encodeURIComponent(id) + '" class="btn tr-btn-ghost btn-sm">View Details</a></td></tr>';
-
+function trainRowHTML(train) {
+  const id = train.id ?? train.train_id;
+  const favorite = trainsPageState.favoriteIds.has(Number(id));
+  const label = favorite ? "Remove from favorites" : "Add to favorites";
+  return '<tr><td class="tr-mono">' + UI.escapeHTML(train.train_number) + '</td><td>' + UI.escapeHTML(train.train_name) +
+    '</td><td>' + UI.escapeHTML(train.train_type || "—") + '</td><td>' + UI.escapeHTML(train.source) + '</td><td>' +
+    UI.escapeHTML(train.destination) + '</td><td>' + UI.statusBadge(train.status) +
+    '</td><td><button type="button" class="tr-star ' + (favorite ? "active" : "") + '" data-favorite-train="' + encodeURIComponent(id) +
+    '" aria-pressed="' + String(favorite) + '" aria-label="' + label + '" title="' + label + '"><i class="fa-solid fa-star"></i></button> ' +
+    '<a href="#/train-details?id=' + encodeURIComponent(id) + '" class="btn tr-btn-ghost btn-sm">View Details</a></td></tr>';
 }
-
 
 
 /* =========================================================================
