@@ -100,7 +100,7 @@ def _answer_without_gemini(question: str, context_train_number: str | None = Non
         return _call_railway_function("search_train_numbers", {"train_name": train_name or text})
     if "journey" in lowered or "plan" in lowered:
         return "Open Plan a Journey, choose your start and destination stations, then select a route to see it on the map."
-    return "Ask about a train number or station code, or use Plan a Journey for Mumbai local routes."
+    return "Unable to answer right now."
 
 
 def answer_custom_question(
