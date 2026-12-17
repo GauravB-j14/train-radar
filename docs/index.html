@@ -357,7 +357,7 @@ function defaultErrorMessage(status){
 
 async function apiRequest(method, path, opts = {}) {
 
-  const { body = null, auth = false, params = null } = opts;
+  const { body = null, auth = false, params = null, formData = false } = opts;
 
   let url = CONFIG.API_BASE_URL + path;
 
@@ -369,7 +369,7 @@ async function apiRequest(method, path, opts = {}) {
 
   }
 
-  const headers = { "Content-Type": "application/json" };
+  const headers = { "Content-Type": formData ? "application/x-www-form-urlencoded" : "application/json" };
 
   if (auth) {
 
@@ -383,7 +383,8 @@ async function apiRequest(method, path, opts = {}) {
 
   try {
 
-    res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    const requestBody = !body ? undefined : (formData ? new URLSearchParams(body).toString() : JSON.stringify(body));
+    res = await fetch(url, { method, headers, body: requestBody });
 
   } catch (e) {
 
@@ -463,7 +464,10 @@ const API = {
 
   register: (payload) => apiRequest("POST", "/users/register", { body: payload }),
 
-  login: (payload) => apiRequest("POST", "/users/login", { body: payload }),
+  login: (payload) => apiRequest("POST", "/users/login", {
+    body: { username: payload.email.trim().toLowerCase(), password: payload.password },
+    formData: true
+  }),
 
   getCurrentUser: () => apiRequest("GET", "/users/me", { auth: true }),
 
@@ -1080,7 +1084,7 @@ function renderRegister(app) {
 
           <label for="regPassword" class="form-label">Password</label>
 
-          <input type="password" class="form-control" id="regPassword" required minlength="6">
+          <input type="password" class="form-control" id="regPassword" required minlength="8">
 
         </div>
 
@@ -1088,7 +1092,7 @@ function renderRegister(app) {
 
           <label for="regConfirm" class="form-label">Confirm Password</label>
 
-          <input type="password" class="form-control" id="regConfirm" required minlength="6">
+          <input type="password" class="form-control" id="regConfirm" required minlength="8">
 
         </div>
 
@@ -1124,7 +1128,7 @@ function renderRegister(app) {
 
     if (!emailOk) { alertBox.innerHTML = UI.alertHTML("Please enter a valid email address."); return; }
 
-    if (password.length < 6) { alertBox.innerHTML = UI.alertHTML("Password must be at least 6 characters."); return; }
+    if (password.length < 8) { alertBox.innerHTML = UI.alertHTML("Password must be at least 8 characters."); return; }
 
     if (password !== confirm) { alertBox.innerHTML = UI.alertHTML("Passwords do not match."); return; }
 
