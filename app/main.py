@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app import crud
-from app.auth import hash_password
+from app.auth import hash_password, verify_password
 from app.config import API_V1_PREFIX, DEMO_DATA_NOTICE, get_settings
 from app.database import SessionLocal, init_db
 from app.routers import favorites, qa, replay, routes, stations, trains, users
@@ -25,7 +25,7 @@ DASHBOARD_FILE = PROJECT_ROOT / "frontend" / "index.html"
 
 
 def seed_default_account(db) -> bool:
-    """Create the optional bootstrap account once without logging its credentials."""
+    """Create or sync the configured account without logging its credentials."""
     email = (settings.default_account_email or "").strip().lower()
     password = settings.default_account_password or ""
     if not email or not password:
@@ -33,8 +33,13 @@ def seed_default_account(db) -> bool:
     if len(password) < 8:
         logger.warning("Default account was not created: DEFAULT_ACCOUNT_PASSWORD must be at least 8 characters.")
         return False
-    if crud.get_user_by_email(db, email) is not None:
-        return False
+    existing_user = crud.get_user_by_email(db, email)
+    if existing_user is not None:
+        if verify_password(password, existing_user.hashed_password):
+            return False
+        existing_user.hashed_password = hash_password(password)
+        db.commit()
+        return True
     try:
         crud.create_user(
             db,
