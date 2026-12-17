@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import crud
 from app.auth import create_access_token, hash_password, verify_password
+from app.config import get_settings
 from app.dependencies import CurrentUser, DbSession
 from app.schemas import Token, UserCreate, UserResponse
 
@@ -39,7 +40,15 @@ def register(payload: UserCreate, db: DbSession):
 @router.post("/login", response_model=Token, summary="Log in and receive a JWT token")
 def login(form_data: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession):
     """OAuth2 form login: send `username` (your email) and `password` as form fields."""
-    user = crud.get_user_by_email(db, form_data.username)
+    username = form_data.username.strip().lower()
+    settings = get_settings()
+    if (
+        username == "admin"
+        and settings.default_account_name.strip().lower() == "admin"
+        and settings.default_account_email
+    ):
+        username = settings.default_account_email.strip().lower()
+    user = crud.get_user_by_email(db, username)
     # Same message for "unknown email" and "wrong password" so attackers learn nothing.
     if user is None or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(

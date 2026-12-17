@@ -30,9 +30,6 @@ def seed_default_account(db) -> bool:
     password = settings.default_account_password or ""
     if not email or not password:
         return False
-    if len(password) < 8:
-        logger.warning("Default account was not created: DEFAULT_ACCOUNT_PASSWORD must be at least 8 characters.")
-        return False
     existing_user = crud.get_user_by_email(db, email)
     if existing_user is not None:
         if verify_password(password, existing_user.hashed_password):
@@ -61,7 +58,7 @@ async def lifespan(app: FastAPI):
         if settings.seed_demo_data and seed_demo_data(db):
             logger.info("Demo Mumbai train data added to the empty database.")
         if seed_default_account(db):
-            logger.info("Configured default account created.")
+            logger.info("Configured default account created or synchronized.")
     yield
 
 
