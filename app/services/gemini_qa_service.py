@@ -1,5 +1,6 @@
 """Gemini conversational Q&A with read-only railway MCP function tools."""
 import json
+import re
 from urllib.parse import quote
 
 import httpx
@@ -69,6 +70,39 @@ def _call_railway_function(name: str, args: dict) -> str:
         args["limit"] = min(10, max(1, int(args["limit"])))
     return call_railway_tool(name, args)
 
+def _answer_without_gemini(question: str, context_train_number: str | None = None) -> str:
+    """Answer railway lookups directly through MCP when Gemini is unavailable."""
+    text = question.strip()
+    lowered = text.lower()
+    train_match = re.search(r"\b\d{4,6}\b", text)
+    train_number = context_train_number or (train_match.group(0) if train_match else None)
+
+    if train_number:
+        common = {"train_number": str(train_number), "start_day": 0}
+        if any(term in lowered for term in ("next station", "next stop", "upcoming", "following station")):
+            return _call_railway_function("get_next_stations", {**common, "limit": 5})
+        if "route" in lowered or "all stops" in lowered:
+            return _call_railway_function("get_train_complete_route", {**common, "include_non_stops": False})
+        if "last halt" in lowered or "last station" in lowered:
+            return _call_railway_function("get_last_halt_station", common)
+        station_match = re.search(r"\b(?:at|station)\s+([A-Z0-9]{2,5})\b", text, re.IGNORECASE)
+        if station_match and ("arrival" in lowered or "arrive" in lowered):
+            return _call_railway_function("get_train_arrival_at_station", {**common, "station_code": station_match.group(1).upper()})
+        if station_match and ("departure" in lowered or "depart" in lowered):
+            return _call_railway_function("get_train_departure_at_station", {**common, "station_code": station_match.group(1).upper()})
+        return _call_railway_function("get_brief_train_summary", common)
+
+    if "station" in lowered and "code" in lowered:
+        station_name = re.sub(r".*?\bfor\b", "", text, flags=re.IGNORECASE).strip(" ?.!,:;")
+        return _call_railway_function("search_station_codes", {"station_name": station_name or text})
+    if "train" in lowered and any(term in lowered for term in ("search", "find", "number", "name")):
+        train_name = re.sub(r".*?\b(?:for|called|named)\b", "", text, flags=re.IGNORECASE).strip(" ?.!,:;")
+        return _call_railway_function("search_train_numbers", {"train_name": train_name or text})
+    if "journey" in lowered or "plan" in lowered:
+        return "Open Plan a Journey, choose your start and destination stations, then select a route to see it on the map."
+    return "Ask about a train number or station code, or use Plan a Journey for Mumbai local routes."
+
+
 def answer_custom_question(
     question: str,
     context_train_number: str | None = None,
@@ -76,7 +110,10 @@ def answer_custom_question(
 ) -> str:
     settings = get_settings()
     if not settings.gemini_api_key or not settings.gemini_api_key.strip():
-        raise RuntimeError("Gemini Q&A is not configured. Add GEMINI_API_KEY to your .env file.")
+        try:
+            return _answer_without_gemini(question, context_train_number)
+        except Exception as exc:
+            raise RuntimeError("The railway data service is unavailable. Please try again.") from exc
 
     contents = []
     for message in (history or [])[-10:]:
@@ -139,9 +176,13 @@ def answer_custom_question(
                     })
                 contents.append({"role": "user", "parts": function_responses})
                 body["contents"] = contents
-    except RuntimeError:
-        raise
+    except Exception:
+        try:
+            return _answer_without_gemini(question, context_train_number)
+        except Exception as exc:
+            raise RuntimeError("The railway data service is unavailable. Please try again.") from exc
+    try:
+        return _answer_without_gemini(question, context_train_number)
     except Exception as exc:
-        raise RuntimeError("Unavailable to answer right now. Please try again.") from exc
-    raise RuntimeError("The assistant could not finish the lookup. Please try again.")
+        raise RuntimeError("The railway data service is unavailable. Please try again.") from exc
 
